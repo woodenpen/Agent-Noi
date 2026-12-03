@@ -62,9 +62,23 @@ export async function onPermission(
     rules: store.listRules(),
     home: opts.userHome,
     ...(opts.extraGuards === undefined ? {} : { extraGuards: opts.extraGuards }),
+    ...(opts.secrets === undefined ? {} : { secrets: opts.secrets }),
     ...turnPermits(ctx, sessionId),
     inTaskCopy: copyPush,
   });
+  const { webFetchUrl } = result;
+  if (webFetchUrl !== undefined) {
+    // Rules and guards saw the original call. Display the validated URL first, without the
+    // unverified title or raw input. Keep command and path context for a guard hit.
+    item.title = "WebFetch";
+    item.body =
+      webFetchUrl === null
+        ? ""
+        : [webFetchUrl, request.toolCall.command, ...request.toolCall.paths]
+            .filter((line) => line !== undefined)
+            .join("\n");
+    item.toolCall = { kind: request.toolCall.kind, title: item.title, paths: [] };
+  }
   item.risk = result.decision.risk;
   store.insertItem(item);
   if (result.suggestion !== undefined) {
@@ -73,6 +87,19 @@ export async function onPermission(
   }
 
   const now = () => clock.now().toISOString();
+  if (webFetchUrl !== undefined && (webFetchUrl === null || copyPush) && !result.apply) {
+    // A request cannot authorize both a fetch and a separate task-branch publication.
+    request.respond({ kind: "cancelled" });
+    store.updateItem(item.id, { state: "expired", decidedAt: now() });
+    store.audit("permission.cancelled", {
+      itemId: item.id,
+      reason: copyPush
+        ? "conflicting WebFetch and task push metadata"
+        : "WebFetch destination unavailable",
+      decisionReason: result.decision.reason,
+    });
+    return;
+  }
   if (result.apply && (!copyPush || result.decision.action === "deny")) {
     const action = result.decision.action;
     const answered = (action === "allow" || action === "deny") && request.respond({ kind: action });

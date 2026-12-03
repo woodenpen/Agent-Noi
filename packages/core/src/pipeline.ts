@@ -1,9 +1,16 @@
-// Approval pipeline (docs/spec/04-herder.md §3, ADR 0056): a mass delete and a step that leaves
-// the Mac (push, pull request, merge, comment, publish, deploy, send) go to the owner, unless the
-// owner allowed that step for the task; owner rules apply; anything else is approved. In observe mode only rules apply as suggestions
-// and everything goes to the owner. Any failure escalates; no path from an error leads to allow.
+// Approval pipeline (docs/spec/04-herder.md §3, ADR 0056): mass deletes and forwarded ZCode
+// WebFetch calls go to the owner. Other steps that leave the Mac ask unless the owner allowed
+// them for the task. Owner rules apply where permitted; anything else is approved outside observe.
+// In observe mode rules only suggest decisions. Any failure escalates; no error leads to allow.
 
-import type { Decision, Item, Mode, Rule } from "@agentherd/protocol";
+import {
+  type Decision,
+  type Item,
+  type Mode,
+  type Rule,
+  type ToolCallInfo,
+  ZCODE_PROFILE,
+} from "@agentherd/protocol";
 import {
   type ExtraGuard,
   guardCheck,
@@ -14,6 +21,7 @@ import {
   type OutboundStep,
   outboundCheck,
   pushPlans,
+  redact,
 } from "@agentherd/rules";
 
 export interface PipelineContext {
@@ -22,6 +30,8 @@ export interface PipelineContext {
   home: string;
   inTaskCopy?: boolean;
   extraGuards?: readonly ExtraGuard[];
+  /** Values the approval card redacts. */
+  secrets?: Record<string, string>;
   /** Steps leaving the Mac that the owner allowed for this task (ADR 0056). */
   allowedSteps?: readonly OutboundStep[];
   /**
@@ -43,11 +53,13 @@ export const TASK_COPY_PUSH = " [task copy]";
 
 export interface PipelineResult {
   decision: Decision;
-  /** Apply `decision` to the agent now. False → send the item to the owner. */
+  /** Apply `decision` to the agent now. False normally sends the item to the owner. */
   apply: boolean;
   /** Set when the pipeline found something but did not apply it (observe mode). */
   suggestion?: Decision;
   ruleId?: string;
+  /** Present for ZCode WebFetch; null means no destination is safe to show on a card. */
+  webFetchUrl?: string | null;
 }
 
 /** Reason of a request approved because it is not a mass delete. */
@@ -133,7 +145,42 @@ function pullRequestMayDo(item: Item, out: OutboundResult, ctx: PipelineContext)
   });
 }
 
-function decideUnsafe(item: Item, ctx: PipelineContext): PipelineResult {
+/** The ACP approval can label WebFetch `other`, even when the tool update says `fetch`. */
+function isZCodeWebFetch(profileId: string, call: ToolCallInfo): boolean {
+  return (
+    profileId === ZCODE_PROFILE &&
+    (call.kind === "fetch" ||
+      call.title === "WebFetch" ||
+      call.title.startsWith("WebFetch:") ||
+      call.title === "工具权限 (WebFetch)")
+  );
+}
+
+/** Titles can contain prompt previews, not destinations. Use only the structured URL. */
+function webFetchDestination(
+  call: ToolCallInfo,
+  secrets: PipelineContext["secrets"],
+): string | null {
+  const input = call.rawInput;
+  if (typeof input !== "object" || input === null || !("url" in input)) return null;
+  const value = input.url;
+  if (
+    typeof value !== "string" ||
+    !/^https?:\/\/[^/]/i.test(value) ||
+    /[\p{White_Space}\p{Cc}\p{Cf}\\`]/u.test(value)
+  ) {
+    return null;
+  }
+  const url = URL.parse(value);
+  if (url === null || url.username !== "" || url.password !== "") return null;
+  return redact(value, secrets) === value ? value : null;
+}
+
+function decideUnsafe(
+  item: Item,
+  ctx: PipelineContext,
+  webFetchUrl: string | null | undefined,
+): PipelineResult {
   if (item.kind !== "permission") {
     return { decision: escalate(item, "medium", "not a permission request"), apply: false };
   }
@@ -178,6 +225,19 @@ function decideUnsafe(item: Item, ctx: PipelineContext): PipelineResult {
   // A step that leaves the Mac asks in every mode, unless the owner allowed it for this task.
   // Only an owner's deny rule beats it (stricter than asking); allow rules do not.
   if (item.toolCall !== undefined && !deniedByRule) {
+    // WebFetch needs a decision for this request; only an enforced deny is stricter.
+    if (webFetchUrl !== undefined) {
+      return {
+        decision: escalate(
+          item,
+          "high",
+          webFetchUrl === null
+            ? "WebFetch destination unavailable"
+            : `${LEAVES_MAC}fetch: requests a remote URL`,
+        ),
+        apply: false,
+      };
+    }
     const out = outboundCheck(item.toolCall);
     if (out !== undefined && !(ctx.allowedSteps ?? []).includes(out.step)) {
       return {
@@ -231,20 +291,28 @@ function decideUnsafe(item: Item, ctx: PipelineContext): PipelineResult {
 }
 
 export function decide(item: Item, ctx: PipelineContext): PipelineResult {
+  let webFetchUrl: string | null | undefined;
   try {
-    const result = decideUnsafe(item, ctx);
+    const call = item.toolCall;
+    if (item.kind === "permission" && call !== undefined && isZCodeWebFetch(item.profileId, call)) {
+      webFetchUrl = null;
+      webFetchUrl = webFetchDestination(call, ctx.secrets);
+    }
+    const result = decideUnsafe(item, ctx, webFetchUrl);
     // Defense in depth: only a rule may produce an applied decision here.
     if (result.apply && result.decision.source !== "rule") {
       return {
         decision: escalate(item, "high", "pipeline produced an unexpected decision"),
         apply: false,
+        ...(webFetchUrl === undefined ? {} : { webFetchUrl }),
       };
     }
-    return result;
+    return webFetchUrl === undefined ? result : { ...result, webFetchUrl };
   } catch (error) {
     return {
       decision: escalate(item, "high", `pipeline error: ${(error as Error).message}`),
       apply: false,
+      ...(webFetchUrl === undefined ? {} : { webFetchUrl }),
     };
   }
 }

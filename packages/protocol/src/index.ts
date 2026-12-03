@@ -42,6 +42,85 @@ export interface AgentProfile {
    * is not used, and a model the owner names is set in the agent's session by name.
    */
   ownModels?: boolean;
+  /**
+   * The permission mode AgentHerd establishes and verifies before the first prompt of a new or
+   * restored session (ZCode, ADR 0112): `session/set_mode`, confirmed by the running session
+   * itself, or the task does not start.
+   */
+  mode?: string;
+  /**
+   * Require a stable bridge version at least this high. ZCode always requires at least
+   * `ZCODE_BRIDGE_MIN_VERSION`; other profiles have no default minimum.
+   */
+  minBridgeVersion?: string;
+}
+
+/** The owner-installed ZCode bridge profile (ADR 0112): AgentHerd picks it only by name. */
+export const ZCODE_PROFILE = "zcode";
+export const ZCODE_REQUIRED_MODE = "build";
+
+/** A custom launch command does not change ZCode's account or permission requirements. */
+export function normalizeZcodeProfile(profile: AgentProfile): AgentProfile {
+  if (
+    profile.id !== ZCODE_PROFILE ||
+    (profile.mode === ZCODE_REQUIRED_MODE && profile.ownModels === true)
+  )
+    return profile;
+  return { ...profile, mode: ZCODE_REQUIRED_MODE, ownModels: true };
+}
+
+/** Lowest zcode-acp-server that confirms a mode from the running session and reports reload
+ * transitions (upstream #425, #432). Older ones can answer from a fallback default, which
+ * AgentHerd must never mistake for a confirmation — so both the task start (core) and the
+ * verify button (host) refuse them. */
+export const ZCODE_BRIDGE_MIN_VERSION = "0.95.1";
+
+function stableBridgeVersion(version: string | undefined): number[] | undefined {
+  if (typeof version !== "string") return undefined;
+  const match =
+    /^v?((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))(?:\+[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)?$/.exec(
+      version.trim(),
+    );
+  const parts = match?.[1]?.split(".").map(Number);
+  return parts?.every(Number.isSafeInteger) ? parts : undefined;
+}
+
+function compareBridgeVersions(a: number[], b: number[]): number {
+  const i = a.findIndex((part, index) => part !== b[index]);
+  return i === -1 ? 0 : (a[i] ?? 0) - (b[i] ?? 0);
+}
+
+/** A configured minimum requires positive evidence of a supported stable bridge. */
+export function bridgeVersionError(
+  profile: AgentProfile,
+  reportedVersion: string | undefined,
+): string | undefined {
+  const zcode = profile.id === ZCODE_PROFILE;
+  const required = zcode ? stableBridgeVersion(ZCODE_BRIDGE_MIN_VERSION) : undefined;
+  const minimum = profile.minBridgeVersion;
+  if (minimum === undefined && required === undefined) return undefined;
+  const bridge = zcode ? "zcode-acp-server" : `${profile.name} bridge`;
+  const configured = stableBridgeVersion(minimum);
+  if (minimum !== undefined && configured === undefined) {
+    return `${bridge} has an invalid minimum bridge version. Set minBridgeVersion to a stable version in the profile.`;
+  }
+  const floor =
+    required !== undefined &&
+    (configured === undefined || compareBridgeVersions(configured, required) < 0)
+      ? required
+      : configured;
+  if (floor === undefined) return undefined;
+  const actual = stableBridgeVersion(reportedVersion);
+  const mode = profile.mode === undefined ? "" : ` for mode "${profile.mode}"`;
+  const update = zcode
+    ? "Update it with: npm install -g zcode-acp-server"
+    : `Update ${bridge} to a supported stable release.`;
+  if (actual === undefined) {
+    const problem = reportedVersion === undefined ? "a version" : "a valid stable version";
+    return `${bridge} did not report ${problem}: a stable bridge version ${floor.join(".")} or newer is needed${mode}. ${update}`;
+  }
+  if (compareBridgeVersions(actual, floor) >= 0) return undefined;
+  return `${bridge} ${actual.join(".")} is too old${mode}: ${floor.join(".")} or newer is needed. ${update}`;
 }
 
 /** Channel-neutral description of what an agent wants to do. */

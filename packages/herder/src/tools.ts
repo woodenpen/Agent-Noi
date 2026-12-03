@@ -16,6 +16,7 @@ import {
   type TranscriptEntry,
 } from "@agentherd/core";
 import type { AgentTool, AgentToolResult } from "@agentherd/herder-loop";
+import { ZCODE_PROFILE } from "@agentherd/protocol";
 import { OUTBOUND_STEPS, type OutboundStep, stepsSaidIn } from "@agentherd/rules";
 import { arr, bool, int, obj, oneOf, opt, str } from "@earendil-works/pi-schema";
 import { agentForModel } from "./agent-models.ts";
@@ -47,6 +48,8 @@ export interface TurnContext {
   /** The owner's images this turn; tasks started or messaged for the owner get them. */
   images: OwnerImage[];
   asked: boolean;
+  /** A held retry, recovered message, or handed-back task reply is not fresh owner work. */
+  resumed?: boolean;
   notified: boolean;
   /**
    * Folders the owner typed or picked with a button this turn, and the one project project_find
@@ -58,6 +61,15 @@ export interface TurnContext {
   trial?: boolean;
   /** Letters this turn filed (ADR 0099). */
   filed?: Set<number>;
+  /** A fresh ZCode request, or the same request scoped to the owner's selected folder. */
+  zcode?: ZCodeRequest;
+  /** Set before calling the host, even when the host may fail to start or promptly return. */
+  zcodeDispatched?: boolean;
+  zcodeConfirmation?: {
+    id: string;
+    folders: ReadonlyMap<string, string>;
+    request: ZCodeRequest;
+  };
 }
 
 /** The answer that lets the owner type their own (ADR 0035). */
@@ -134,6 +146,60 @@ function normalize(text: string): string {
 export function isVerbatim(part: string, whole: string): boolean {
   const p = normalize(part);
   return p !== "" && normalize(whole).includes(p);
+}
+
+interface ZCodeRequest {
+  message: string;
+  work: string;
+  model?: string;
+  folder?: string;
+}
+
+/** Read a fresh selection from the opening line and bind it to the whole task that follows. */
+export function zcodeRequest(text: string): ZCodeRequest | undefined {
+  const message = text.trim();
+  const opening = message.split(/[\r\n\u2028\u2029]/, 1)[0] ?? "";
+  const prefix = /^(?:(?:please[ \t]+)?use[ \t]+zcode\b|(?:请[ \t]*)?用[ \t]*zcode)/i.exec(opening);
+  if (prefix === null) return undefined;
+  const rest = opening.slice(prefix[0].length);
+  const clause = /^[ \t]*(?:\(model:[ \t]*([^()]+)\)|（模型：[ \t]*([^（）]+)）)/i.exec(rest);
+  const model = (clause?.[1] ?? clause?.[2])?.trim();
+  if (model === "") return undefined;
+  const afterModel = rest.slice(clause?.[0].length ?? 0);
+  const framed =
+    /^[ \t]*(?:(?:for[ \t]+(?:this|the)[ \t]+task|(?:来[ \t]*)?(?:跑|运行|做|处理|执行|完成)(?:这个|该|下面的|以下)?任务)[.!。！ \t]*(?=[:：]|$))?(?:[:：][ \t]*|$)/i.exec(
+      afterModel,
+    );
+  const action =
+    /^(?:[ \t]+to[ \t]+(?=(?:run|fix|check|build|implement|test|review|debug|analyze)\b)|[ \t]*(?:来[ \t]*)?(?=跑|运行|修|做|处理|执行|完成|改|写|分析|测试|解决))/i.exec(
+      afterModel,
+    );
+  const start = framed ?? (/^[^:：]*[?？]/.test(afterModel) ? null : action);
+  if (start === null) return undefined;
+  const work = message.slice(opening.length - afterModel.length + start[0].length).trim();
+  if (!/[\p{L}\p{N}]/u.test(work)) return undefined;
+  return { message, work, ...(model === undefined ? {} : { model }) };
+}
+
+/** The owner must identify one saved task, not leave the target to the Herder. */
+function namesTask(text: string, task: Task, tasks: readonly Task[]): boolean {
+  const message = normalize(text).toLowerCase();
+  const words = new Set(message.match(/[a-z0-9_-]+/g));
+  const byId = tasks.filter((t) => {
+    const id = t.id.toLowerCase();
+    return words.has(id) || words.has(id.slice(0, 8));
+  });
+  if (byId.length > 0) return byId.length === 1 && byId[0]?.id === task.id;
+
+  const matches = tasks.filter((t) => {
+    const title = normalize(t.title).toLowerCase();
+    if (title === "") return false;
+    const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const before = /^\w/.test(title) ? "(?:^|[^\\w])" : "";
+    const after = /\w$/.test(title) ? "(?:$|[^\\w])" : "";
+    return new RegExp(`${before}${escaped}${after}`).test(message);
+  });
+  return matches.length === 1 && matches[0]?.id === task.id;
 }
 
 /** Open tasks whose id starts with the query, or whose title has every word of it. */
@@ -399,14 +465,17 @@ const sessionStartSchema = obj({
   profile: opt(
     str({
       description:
-        "Only when the owner names an agent (pi, codex, claude for Claude Code, antigravity for Antigravity, also when they ask for Gemini or agy; dsh for DSH or DeepSeek Harness). Omit otherwise: AgentHerd picks the agent from the model and `hard`.",
+        'Only when the owner names an agent (pi, codex, claude for Claude Code, antigravity for Antigravity, also when they ask for Gemini or agy; dsh for DSH or DeepSeek Harness). For zcode, the owner must start their own message with a direct instruction like "Use ZCode for this task" or "用 ZCode 跑这个任务". Omit otherwise: AgentHerd picks the agent from the model and `hard`.',
     }),
   ),
   name: str({
     description:
       'A short name for the task, 4 to 12 words or about 6 to 15 Chinese characters, in the owner\'s language: what the agent does, e.g. "pi-desktop：梳理可做的 issue". Shown on every report.',
   }),
-  ownerText: str({ description: "The owner's request, copied exactly from their message" }),
+  ownerText: str({
+    description:
+      "The owner's request, copied exactly from their message. For ZCode, copy the full original message or its entire task text; never include a button answer.",
+  }),
   addedContext: opt(str({ description: "Anything you add, sent below the owner's words" })),
   hard: opt(
     bool({
@@ -417,7 +486,7 @@ const sessionStartSchema = obj({
   model: opt(
     str({
       description:
-        "Model name from session_list (e.g. deepseek-v4-pro); AgentHerd uses the first service offering it that answers. service/model picks one service. Omit to select from AgentHerd's configured models in tier order. With an agent that has its own models (antigravity, dsh): only when the owner names one, its own name (e.g. gemini-3.8-flash, claude-opus-5-5); omit for the agent's default.",
+        'Model name from session_list (e.g. deepseek-v4-pro); AgentHerd uses the first service offering it that answers. service/model picks one service. Omit to select from AgentHerd\'s configured models in tier order. For antigravity or dsh, use the native model name only when the owner names one. For zcode, pass the exact native name from the owner\'s opening instruction, e.g. "Use ZCode (model: GLM 5.3) for this task" or "用 ZCode（模型：GLM 5.3）跑这个任务". Otherwise omit for the agent\'s default.',
     }),
   ),
   allowed: opt(
@@ -446,6 +515,12 @@ const promptSchema = obj({
 const askSchema = obj({
   question: str(),
   options: arr(str(), { minItems: 1, maxItems: 4 }),
+  confirmZCodeFolder: opt(
+    bool({
+      description:
+        "True only to confirm the folder for the current explicit ZCode request. Offer only existing directory paths. AgentHerd writes the question.",
+    }),
+  ),
 });
 const notifySchema = obj({ text: str() });
 const findSchema = obj({
@@ -556,30 +631,64 @@ export function herderTools(
         if (t.kind === "event" || t.kind === "letters")
           throw new Error("tasks start only when the owner asks; offer it with ask");
         const hard = args.hard === true;
-        if (!isVerbatim(args.ownerText, t.ownerText)) {
+        const named = args.profile?.trim() || undefined;
+        const zcode = named === ZCODE_PROFILE;
+        if (!zcode && !isVerbatim(args.ownerText, t.ownerText)) {
           throw new Error("ownerText must be the owner's words copied exactly from their message");
         }
-        const named = args.profile?.trim() || undefined;
         const ids = host.profiles().map((p) => p.id);
         if (named !== undefined && !ids.includes(named)) {
           throw new Error(`unknown profile "${named}"`);
         }
-        // An agent with its own sign-in and models (Antigravity, ADR 0104): AgentHerd's model
-        // list is not used; the model the owner named goes to the agent by its own name.
+        // Own-model profiles use native names, not AgentHerd's configured model list.
         const own =
-          named !== undefined && host.profiles().find((p) => p.id === named)?.ownModels === true;
-        const chosen = own
-          ? { profile: named as string, model: args.model?.trim() || undefined }
-          : await chooseModel();
+          zcode ||
+          (named !== undefined && host.profiles().find((p) => p.id === named)?.ownModels === true);
+        const askedModel = args.model?.trim() || undefined;
+        const request = zcode ? t.zcode : undefined;
+        if (zcode) {
+          if (request === undefined || (t.kind !== "owner" && t.kind !== "answer")) {
+            throw new Error(
+              'ZCode requires the owner to start their message with "Use ZCode for this task" or "用 ZCode 跑这个任务" followed by the work; they can also use /run zcode <dir> <task>',
+            );
+          }
+          if (t.zcodeDispatched || t.asked) {
+            throw new Error("this ZCode request was already dispatched or is awaiting the owner");
+          }
+          if (askedModel !== request.model) {
+            throw new Error(
+              'the ZCode model must match the owner\'s explicit choice in "Use ZCode (model: NAME) for this task"; omit the model for the default when they did not select one',
+            );
+          }
+          const copied = args.ownerText.trim();
+          if (copied !== request.message && copied !== request.work) {
+            throw new Error(
+              "ZCode ownerText must be the full original request or its entire task text",
+            );
+          }
+        }
+        if (askedModel !== undefined && (own ? /[,\r\n\u2028\u2029]/ : /[,\s]/).test(askedModel)) {
+          throw new Error(`model must be one name, not "${askedModel}"`);
+        }
+        const chosen = own ? { profile: named as string, model: askedModel } : await chooseModel();
         const { profile, model } = chosen;
         const picked = "picked" in chosen ? chosen.picked : undefined;
         const modelText = model ?? "its own default model";
         async function chooseModel() {
+          // An agent the owner must name (own sign-in and models) is never an automatic pick:
+          // with only such agents installed, an unnamed task has no agent.
+          const pickable = host
+            .profiles()
+            .filter((p) => p.id !== ZCODE_PROFILE && p.ownModels !== true)
+            .map((p) => p.id);
+          if (named === undefined && pickable.length === 0) {
+            throw new Error("no configured model can run this task; configure models in AgentHerd");
+          }
           const models = host
             .models()
             .filter((m) =>
               named === undefined
-                ? m.agents.includes(agentForModel(m.ref, ids, hard, m.agents))
+                ? m.agents.includes(agentForModel(m.ref, pickable, hard, m.agents))
                 : true,
             );
           const tiers = modelTiers?.() ?? placeModels(modelsByName(models).map((m) => m.name));
@@ -595,7 +704,7 @@ export function herderTools(
             (named === undefined && hard && ids.includes("claude")
               ? order.find((entry) => runs(entry, "claude"))
               : undefined) ?? order.find((entry) => runs(entry, named));
-          const asked = args.model?.trim() || preferred?.model;
+          const asked = askedModel ?? preferred?.model;
           if (asked === undefined) {
             throw new Error("no configured model can run this task; configure models in AgentHerd");
           }
@@ -603,13 +712,17 @@ export function herderTools(
           const ref = picked.ref;
           return {
             profile:
-              named ?? agentForModel(ref, ids, hard, models.find((m) => m.ref === ref)?.agents),
+              named ??
+              agentForModel(ref, pickable, hard, models.find((m) => m.ref === ref)?.agents),
             model: ref as string | undefined,
             picked,
           };
         }
         const given = args.project?.trim() || undefined;
         const cwd = given === undefined ? undefined : resolveProject(host, given);
+        if (request?.folder !== undefined && cwd !== request.folder) {
+          throw new Error("ZCode requires the folder selected for this request");
+        }
         if (cwd !== undefined && !t.pickedDirs.some((d) => samePath(d, cwd))) {
           throw new Error(
             `the owner did not pick ${cwd} in this message; call project_find and ask the owner to pick the folder`,
@@ -622,9 +735,10 @@ export function herderTools(
         // (ADR 0064); an item's title is not the owner's words.
         const wanted = [...new Set(args.allowed ?? [])];
         const said = new Set(
-          [t.kind === "intake" ? "" : t.ownerText, ...decisionWords(host.memory)].flatMap((w) =>
-            stepsSaidIn(w),
-          ),
+          [
+            request?.work ?? (t.kind === "intake" ? "" : t.ownerText),
+            ...decisionWords(host.memory),
+          ].flatMap((w) => stepsSaidIn(w)),
         );
         const allowed = wanted.filter((s) => said.has(s));
         const dropped = wanted.filter((s) => !said.has(s));
@@ -648,7 +762,7 @@ export function herderTools(
           );
         }
         const lessons =
-          host.memory === undefined
+          zcode || host.memory === undefined
             ? []
             : await pastLessons(
                 host.memory,
@@ -656,16 +770,29 @@ export function herderTools(
                 host.embedder,
                 host.memoryComplete,
               );
-        const added = [
-          args.addedContext?.trim() ?? "",
-          ownerPrefsText(host.memory),
-          decisionsText(host.memory),
-          (host.toolNotes?.() ?? []).join("\n"),
-          lessonsText(lessons),
-        ]
-          .filter((s) => s !== "")
-          .join("\n\n");
+        // Model-written context must not expand the work authorized for the owner's account.
+        const added = zcode
+          ? ""
+          : [
+              args.addedContext?.trim() ?? "",
+              ownerPrefsText(host.memory),
+              decisionsText(host.memory),
+              (host.toolNotes?.() ?? []).join("\n"),
+              lessonsText(lessons),
+            ]
+              .filter((s) => s !== "")
+              .join("\n\n");
         const prompt = composeTaskPrompt(args.ownerText.trim(), added === "" ? undefined : added);
+        // The account choice and the worker model are the owner's decision (ADR 0112); record
+        // them so a later review can tell an explicit pick from a default.
+        host.audit("task.profile-picked", {
+          taskId: title,
+          profile,
+          ...(model === undefined ? {} : { model }),
+          named: named ?? null,
+          ownModels: own,
+        });
+        if (zcode) t.zcodeDispatched = true;
         const taskId =
           allowed.length > 0
             ? await host.startTask(
@@ -708,13 +835,33 @@ export function herderTools(
         if (t.kind === "event" || t.kind === "letters")
           throw new Error("only the owner can message tasks; use notify");
         const task = anyTask(host, args.task);
-        const verbatim = isVerbatim(args.text, t.ownerText);
+        const profile = host.taskProfileId?.(task.id);
+        if (profile === undefined) throw new Error("cannot verify the task's saved agent profile");
+        if (profile === ZCODE_PROFILE) {
+          if (
+            t.kind !== "owner" ||
+            t.resumed === true ||
+            t.asked ||
+            t.zcodeDispatched ||
+            t.typedText.trim() === "" ||
+            args.text.trim() !== t.typedText.trim() ||
+            !namesTask(t.typedText, task, host.tasks())
+          ) {
+            throw new Error(
+              "ZCode tasks require the owner's complete current message naming the task",
+            );
+          }
+          t.zcodeDispatched = true;
+        }
+        const verbatim = profile === ZCODE_PROFILE || isVerbatim(args.text, t.ownerText);
         const name = args.name?.trim();
         if (name !== undefined && name !== "") host.renameTask(task.id, name);
         const text = verbatim
           ? `${"[Owner's message]"}\n${args.text.trim()}`
           : `${HERDER_LABEL}\n${args.text.trim()}`;
-        if (t.images.length === 0) host.promptTask(task.id, text);
+        if (profile === ZCODE_PROFILE) {
+          host.promptTask(task.id, text, t.images.length === 0 ? undefined : t.images, true);
+        } else if (t.images.length === 0) host.promptTask(task.id, text);
         else host.promptTask(task.id, text, t.images);
         const reopened = host.openTasks().some((o) => o.id === task.id)
           ? ""
@@ -799,14 +946,45 @@ export function herderTools(
       description:
         "Asks the owner one question with suggested answers as buttons; AgentHerd adds an 「其他」 button for typing their own. End your turn after it.",
       parameters: askSchema,
-      execute: async (_id: string, args: { question: string; options: string[] }) => {
-        if (turn().kind === "event") throw new Error(SPEAK_IN_REPLY);
+      execute: async (
+        _id: string,
+        args: { question: string; options: string[]; confirmZCodeFolder?: boolean },
+      ) => {
+        const t = turn();
+        if (t.kind === "event") throw new Error(SPEAK_IN_REPLY);
+        const request = t.kind === "owner" && !t.zcodeDispatched ? t.zcode : undefined;
+        if (request !== undefined && t.asked) throw new Error("this turn already asked the owner");
         const other = otherOption(host.locale);
         const options = args.options.map((o) => o.trim()).filter((o) => o !== "" && o !== other);
         const all = [...options.slice(0, 4), other];
-        host.recordTurn("ask", `${args.question}\n${all.map((o) => `- ${o}`).join("\n")}`);
-        await host.ask(args.question, all);
-        turn().asked = true;
+        const folders = new Map<string, string>();
+        let question = args.question;
+        if (args.confirmZCodeFolder === true) {
+          if (request === undefined) throw new Error("no fresh ZCode request needs a folder");
+          for (const option of all.slice(0, -1)) {
+            const folder = resolveDirPath(option, host.userHome);
+            if (folder !== undefined && folder !== "/" && isDirectory(folder)) {
+              folders.set(option, folder);
+            }
+          }
+          if (folders.size === 0 || folders.size !== all.length - 1) {
+            throw new Error(
+              "ZCode folder confirmation requires existing directory paths as options",
+            );
+          }
+          question =
+            host.locale === "en"
+              ? "Which folder should ZCode use for the task you just requested?"
+              : "刚才指定用 ZCode 的任务，要在哪个目录运行？";
+        }
+        // Reserve the question before awaiting the host, including parallel tool calls.
+        if (request !== undefined) t.asked = true;
+        host.recordTurn("ask", `${question}\n${all.map((o) => `- ${o}`).join("\n")}`);
+        const id = await host.ask(question, all);
+        if (id !== undefined && request !== undefined && folders.size > 0) {
+          t.zcodeConfirmation = { id, folders, request };
+        }
+        t.asked = true;
         return ok("asked; the answer comes as a new message");
       },
     },

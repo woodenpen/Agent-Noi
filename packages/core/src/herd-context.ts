@@ -80,6 +80,8 @@ export interface HerdOptions {
   sessionIdleMinutes?: number;
   /** Minutes before an agent with work running in the background is asked about it. */
   backgroundCheckMinutes?: number;
+  /** How long session mode confirmation may take (ms); default `MODE_CONFIRM_TIMEOUT_MS`. */
+  modeConfirmTimeoutMs?: number;
   /** Language of the texts the owner reads. Default: Chinese. */
   locale?: Locale;
   /** Creates the Herder. Without it, plain messages get the list of commands. */
@@ -214,6 +216,8 @@ export interface Following {
    * prompt asks it to check what is already done before going on (ADR 0062).
    */
   cutOff?: boolean;
+  /** Follow-ups queue behind the original prompt while a fresh task starts. */
+  starting?: boolean;
   /** Set while an ended task is being started again. */
   reopening?: Promise<void>;
   /** The agent's last `herd_report` in the current turn. */
@@ -249,6 +253,8 @@ export interface Following {
   ownerTurns?: number;
   connection?: AgentConnection;
   agentSessionId?: string;
+  /** The session completed permission-mode preparation (ZCode, ADR 0112). */
+  modeConfirmed?: boolean;
   offs: (() => void)[];
   /** Prompts waiting for the current turn to end. */
   queue: QueuedPrompt[];
@@ -293,6 +299,7 @@ export function steerable(f: Following, from: PromptFrom): boolean {
     f.busy &&
     f.waking !== true &&
     !f.ended &&
+    f.starting !== true &&
     f.reopening === undefined &&
     f.connection?.steers === true &&
     f.agentSessionId !== undefined

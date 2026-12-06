@@ -6,6 +6,7 @@ import { researchTeamCommand } from "./research-team-command.ts";
 import type { Store } from "./store.ts";
 import type { TeamModel } from "./team-model.ts";
 import { proposeWork, type WorkRun, workStatus } from "./work-plan.ts";
+import { recapWork } from "./work-recap.ts";
 import { affectedSteps, reviseWork } from "./work-revision.ts";
 import { recordOwnerDelivery, runWork, type WorkLaunch, type WorkRuntime } from "./work-team.ts";
 
@@ -18,9 +19,9 @@ export interface PersonalTeamOptions {
   signal?: AbortSignal;
 }
 const helpEn =
-  "Use /team plan GOAL or /team do GOAL; /team run ID [--width N] [--agent PROFILE] [--assign STEP=PROFILE] [--dir FOLDER]. /team revise ID STEP CHANGE revises one branch. /team sources, /team follow ID SOURCE, /team unfollow ID SOURCE and /team watches ID manage goal follow-ups. Use list, show, resume, retry or forget to manage a team.";
+  "Use /team plan GOAL or /team do GOAL; /team run ID [--width N] [--agent PROFILE] [--assign STEP=PROFILE] [--dir FOLDER]. /team recap ID gives a personal recap of delivered work. /team revise ID STEP CHANGE revises one branch. /team sources, /team follow ID SOURCE, /team unfollow ID SOURCE and /team watches ID manage goal follow-ups. Use list, show, resume, retry or forget to manage a team.";
 const helpZh =
-  "用 /team plan 目标 看分工，/team do 目标 直接执行。/team run 任务ID 可加 --assign 步骤=工作代理，--dir 目录写在最后。/team revise 任务ID 步骤 变更 只更新相关分支。/team sources、follow 任务ID 来源、unfollow 任务ID 来源、watches 任务ID 管理目标跟进。使用 list、show、resume、retry、forget 管理进度。";
+  "用 /team plan 目标 看分工，/team do 目标 直接执行。/team run 任务ID 可加 --assign 步骤=工作代理，--dir 目录写在最后。/team recap 任务ID 按个人偏好汇报已交付结果。/team revise 任务ID 步骤 变更 只更新相关分支。/team sources、follow 任务ID 来源、unfollow 任务ID 来源、watches 任务ID 管理目标跟进。使用 list、show、resume、retry、forget 管理进度。";
 const stateZh = {
   planned: "已规划",
   running: "进行中",
@@ -72,6 +73,7 @@ export function describeWork(run: WorkRun, locale: Locale, key?: string): string
   }
   if (!key && run.steps.some((s) => s.output))
     rows.push(`\n/team show ${run.id} ${zh ? "步骤名" : "STEP"}`);
+  if (!key && st === "delivered") rows.push(`/team recap ${run.id}`);
   if (st === "planned") rows.push(`\n/team run ${run.id}`);
   return rows.join("\n");
 }
@@ -139,6 +141,10 @@ export async function personalTeamCommand(
     return researchTeamCommand(store, op === "research" ? rest : raw, locale, opts);
   try {
     if (op === "help") return { ok: true, text: help };
+    if (op === "recap") {
+      if (!id || args) throw new Error("/team recap ID");
+      return { ok: true, text: await recapWork(store, id, locale, opts.model, opts.signal) };
+    }
     if (op === "sources" && !rest) {
       const rows = store.mailbox
         .sources()

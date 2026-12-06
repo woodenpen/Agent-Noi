@@ -1139,6 +1139,20 @@ export function herderTools(
       },
     ];
     all.push(...(teamTools as unknown as AgentTool[]));
+    if (host.recapWork) {
+      const recap = host.recapWork;
+      all.push({
+        name: "team_recap",
+        label: "Read a personal delivery recap",
+        description:
+          "When the owner requests a personal recap, show excerpts of a completed team's final results in their current reply style. Relay the excerpts and step references to the owner.",
+        parameters: obj({ id: str() }),
+        execute: async (_id: string, args: { id: string }, signal?: AbortSignal) => {
+          fresh();
+          return ok(await recap(args.id, signal));
+        },
+      } as unknown as AgentTool);
+    }
     if (host.reviseWork) {
       const revise = host.reviseWork;
       all.push({

@@ -21,6 +21,7 @@ it("uses the owner's original goal, dispatches a selected folder, and rejects un
     return id;
   };
   host.readWork = (_id, k) => k ?? id;
+  host.recapWork = async (team) => `Recap of ${team}`;
   host.launchWork = (...a) => {
     starts.push(a);
   };
@@ -63,6 +64,7 @@ it("uses the owner's original goal, dispatches a selected folder, and rejects un
     ],
   };
   await call("team_plan", args);
+  expect(await call("team_recap", { id })).toMatchObject({ content: [{ text: `Recap of ${id}` }] });
   expect(saved?.goal).toBe(goal);
   await expect(call("team_run", { id, project: join(tmpdir(), "unselected") })).rejects.toThrow(
     /project/,
@@ -92,6 +94,7 @@ it("uses the owner's original goal, dispatches a selected folder, and rejects un
     ["team_plan", args],
     ["team_run", { id }],
     ["team_recall", { id }],
+    ["team_recap", { id }],
     ["team_follow", { id, source: "Club journal", action: "follow" }],
     ["team_revise", { id, step: "agenda", change: "Invented." }],
   ] as const)

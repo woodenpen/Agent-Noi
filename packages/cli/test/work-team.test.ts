@@ -86,6 +86,14 @@ it("imports a general plan, forwards project work to the local host and verifies
     expect(store.workTeams.get(id)?.steps[0]?.attempts).toBe(1);
     expect(await main(["team", "show", id, "sum"], output)).toBe(0);
     expect(out.at(-1)).toContain("expenses.md");
+    expect(await main(["team", "recap", id], output)).toBe(0);
+    const recap = out.at(-1);
+    expect(recap).toContain("[sum]");
+    await channel.say(`/team recap ${id}`, "visitor");
+    expect(channel.ofKind("text").some((message) => message.view.text === recap)).toBe(false);
+    await channel.say(`/team recap ${id}`);
+    expect(channel.ofKind("text").at(-1)?.view.text).toBe(recap);
+    expect(store.workTeams.get(id)?.steps[0]).toEqual(result);
   } finally {
     await api.close();
     await herd.stop();

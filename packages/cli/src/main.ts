@@ -52,6 +52,7 @@ Commands:
   brief import <url> <file>    Import an RSS or Atom snapshot for local reading
   team [help]                  Plan and coordinate work for any owner goal
   team import <plan.json>      Save a team plan with dependencies and named deliverables
+  team recap <id>              Read a personal recap of a delivered team's results
 
 Environment:
   AGENTHERD_HOME               Default: ~/.agentherd

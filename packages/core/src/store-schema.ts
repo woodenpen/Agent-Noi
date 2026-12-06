@@ -1,4 +1,5 @@
 import { MEMORY_TABLES_SQL } from "./memory-store.ts";
+import { TEAM_TABLE_SQL } from "./research-team-store.ts";
 
 // herd.db schema text and version. The Store applies it on open.
 
@@ -292,7 +293,7 @@ export const MAILBOX_V19_SQL = MAILBOX_V19_COLUMNS.map(
 
 export const BRIEF_VOTE_SQL =
   "ALTER TABLE mailbox_letters ADD COLUMN noi_vote INTEGER NOT NULL DEFAULT 0 CHECK(noi_vote IN (-1, 0, 1))";
-export const LATEST_SCHEMA_VERSION = 20;
+export const LATEST_SCHEMA_VERSION = 21;
 
 export const SCHEMA_SQL = `
 CREATE TABLE sessions(
@@ -359,4 +360,5 @@ ${HERDER_TABLES_SQL}
 ${MAILBOX_TABLES_SQL}
 ${MAILBOX_V19_SQL}
 ${BRIEF_VOTE_SQL};
+${TEAM_TABLE_SQL}
 `;

@@ -12,6 +12,7 @@ export type Command =
   | { kind: "herder"; text: string }
   | { kind: "memory"; query: string }
   | { kind: "brief"; input: string }
+  | { kind: "team"; input: string }
   | { kind: "forget"; target: string }
   | { kind: "restore"; target: string }
   | { kind: "text"; text: string }
@@ -141,6 +142,9 @@ export function parseCommand(text: string): Command {
     case "记忆":
     case "memory":
       return { kind: "memory", query: rest.trim() };
+    case "team":
+    case "研究团队":
+      return { kind: "team", input: rest.trim() };
     case "简报":
     case "brief":
       return { kind: "brief", input: rest.trim() };

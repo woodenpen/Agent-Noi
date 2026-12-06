@@ -69,7 +69,7 @@ const identity = (l: ReadingLetter) => readingUrl(l.link) ?? `letter:${l.id}`;
 const oneLine = (s: string) => s.replace(/\s+/gu, " ").trim();
 
 /** HN RSS sometimes supplies only two links and counters. They contain no article excerpt. */
-function readingProse(body: string): string {
+export function readingProse(body: string): string {
   const line = oneLine(body);
   if (
     /^Article URL:\s*https?:\/\/\S+\s+Comments URL:\s*https?:\/\/\S+(?:\s+Points:\s*\d+)?(?:\s+#?\s*Comments:\s*\d+)?$/i.test(

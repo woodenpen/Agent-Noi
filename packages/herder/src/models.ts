@@ -1,7 +1,13 @@
 // Turns the owner's model choice (packages/core/src/models.ts, ADR 0021) into a pi-ai model, lists
 // the providers pi-ai knows, and tests a service with one short request.
 
-import type { HerderFactory, ModelService, ModelSettings, SecretStore } from "@agentherd/core";
+import type {
+  HerderFactory,
+  ModelService,
+  ModelSettings,
+  SecretStore,
+  TeamReplyFormat,
+} from "@agentherd/core";
 import { isSubscription, modelFor, modelKeyAccount } from "@agentherd/core";
 import type { StreamFn } from "@agentherd/herder-loop";
 import type { Api, Model } from "@earendil-works/pi-ai";
@@ -315,7 +321,12 @@ function definedEnv(): Record<string, string> {
 /** The model for background memory work and how to call it. */
 export interface MemoryModel {
   ref: string;
-  complete: (system: string, user: string, signal: AbortSignal) => Promise<string>;
+  complete: (
+    system: string,
+    user: string,
+    signal: AbortSignal,
+    format?: TeamReplyFormat,
+  ) => Promise<string>;
 }
 
 /**
@@ -363,6 +374,7 @@ function readyMemoryModels(
   settings: ModelSettings,
   secrets: SecretStore,
   env?: Record<string, string>,
+  maxTokens?: number,
 ): MemoryModel[] {
   const out: MemoryModel[] = [];
   for (const c of candidates) {
@@ -376,20 +388,54 @@ function readyMemoryModels(
     } catch {
       continue;
     }
+    let schemaEnabled =
+      c.service.kind === "openai-compatible" && model.api === "openai-completions";
     out.push({
       ref,
-      complete: async (system, user, signal) => {
+      complete: async (system, user, signal, format) => {
         const stream = requestStream(secrets, () => settings.services);
-        const reply = await (
-          await stream(
-            model,
-            {
-              systemPrompt: system,
-              messages: [{ role: "user", content: user, timestamp: Date.now() }],
-            } as never,
-            { apiKey: key ?? "none", signal },
+        const send = async (structured: boolean) =>
+          (
+            await stream(
+              model,
+              {
+                systemPrompt: system,
+                messages: [{ role: "user", content: user, timestamp: Date.now() }],
+              } as never,
+              {
+                apiKey: key ?? "none",
+                signal,
+                ...(maxTokens ? { maxTokens } : {}),
+                ...(structured && format
+                  ? {
+                      onPayload: (payload: unknown) =>
+                        typeof payload === "object" && payload !== null
+                          ? {
+                              ...payload,
+                              response_format: {
+                                type: "json_schema",
+                                json_schema: { ...format, strict: true },
+                              },
+                            }
+                          : payload,
+                    }
+                  : {}),
+              },
+            )
+          ).result();
+        const structured = Boolean(format && schemaEnabled && maxTokens);
+        let reply = await send(structured);
+        if (
+          structured &&
+          !signal.aborted &&
+          reply.stopReason === "error" &&
+          /(?:unsupported|not supported|unrecognized|unknown|not permitted|not allowed).{0,120}(?:response_format|json.schema)|(?:response_format|json.schema).{0,120}(?:unsupported|not supported|unrecognized|not permitted|not allowed)/i.test(
+            reply.errorMessage ?? "",
           )
-        ).result();
+        ) {
+          schemaEnabled = false;
+          reply = await send(false);
+        }
         if (reply.stopReason === "error" || reply.stopReason === "aborted") {
           throw new Error(reply.errorMessage ?? reply.stopReason);
         }
@@ -401,6 +447,16 @@ function readyMemoryModels(
     });
   }
   return out;
+}
+
+/** Tool-free research roles use only the configured Herder and a bounded reply. */
+export function researchTeamModel(
+  settings: ModelSettings,
+  secrets: SecretStore,
+  env?: Record<string, string>,
+): MemoryModel | undefined {
+  const choice = modelFor(settings, "herder");
+  return choice ? readyMemoryModels([choice], settings, secrets, env, 1024)[0] : undefined;
 }
 
 /** The first model memory jobs would try; undefined when there is none. */

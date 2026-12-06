@@ -5,7 +5,14 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { FeishuChannel } from "@agentherd/channel-feishu";
-import { briefCommand, Herd, Store } from "@agentherd/core";
+import {
+  briefCommand,
+  emptyModelSettings,
+  Herd,
+  researchTeamCommand,
+  Store,
+} from "@agentherd/core";
+import { researchTeamModel } from "@agentherd/herder";
 import {
   agentherdHome,
   applySystemProxy,
@@ -39,6 +46,7 @@ Commands:
   status                       Show recent sessions, open items and decisions
   brief [help]                 Read, personalize or rate local research subscriptions
   brief import <url> <file>    Import an RSS or Atom snapshot for local reading
+  team [help]                  Plan, run and inspect a cited multi-source research team
 
 Environment:
   AGENTHERD_HOME               Default: ~/.agentherd
@@ -73,6 +81,23 @@ export async function main(argv: string[], out: Out = console.log): Promise<numb
       return start(home, rest, out);
     case "status":
       return status(home, out);
+    case "team": {
+      const store = Store.open(join(home, "herd.db"));
+      try {
+        const config = readConfig(home);
+        const result = await researchTeamCommand(store, rest.join(" "), config.locale ?? "en", {
+          model: () => {
+            applySystemProxy();
+            return researchTeamModel(config.models ?? emptyModelSettings(), secretFile(home));
+          },
+          started: (id) => out(`/team show ${id}`),
+        });
+        out(result.text);
+        return result.ok ? 0 : 2;
+      } finally {
+        store.close();
+      }
+    }
     case "brief": {
       const store = Store.open(join(home, "herd.db"));
       try {

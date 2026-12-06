@@ -236,6 +236,9 @@ export {
   reportView,
   summaryPrompt,
 } from "./report.ts";
+export { researchTeamCommand } from "./research-team-command.ts";
+export type { ResearchTeam } from "./research-team-store.ts";
+export type { TeamModel, TeamReplyFormat } from "./research-team-workers.ts";
 export type { Schedule, ScheduleWhen } from "./schedules.ts";
 export { checkWhen, describeWhen, EVERY_HOURS_MAX, EVERY_HOURS_MIN, nextRun } from "./schedules.ts";
 export type { SocialKind, SocialNotice, SocialPlatform, SocialSource } from "./social-watch.ts";

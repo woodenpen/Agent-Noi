@@ -42,6 +42,7 @@ import { OwnerCommands } from "./owner-commands.ts";
 import { readBrief } from "./reading-brief.ts";
 import { Registry } from "./registry.ts";
 import { Relay, type RelayState } from "./relay.ts";
+import { previewTeamPlan, recallResearchTeam } from "./research-team-command.ts";
 import type { SocialPlatform } from "./social-watch.ts";
 import { SourceHealth, type SourceState } from "./source-health.ts";
 import { OWNER_CARDS_KEEP, Store, type TranscriptEntry } from "./store.ts";
@@ -312,6 +313,10 @@ export class Herd {
             mailboxSources: () => this.mailbox?.list() ?? [],
             readResearchBrief: (topic?: string) =>
               readBrief(this.ctx.store, this.opts.locale ?? DEFAULT_LOCALE, topic).text,
+            planResearchTeam: (ids: number[], q: string) =>
+              previewTeamPlan(this.ctx.store, ids, q, this.opts.locale ?? DEFAULT_LOCALE),
+            recallResearchTeam: (id?: string) =>
+              recallResearchTeam(this.ctx.store, this.opts.locale ?? DEFAULT_LOCALE, id),
             addMailboxSource: (input: MailboxSourceInput) => this.needMailbox().add(input),
             changeMailboxSource: (id: string, patch: MailboxPatch) =>
               this.needMailbox().set(id, patch),
@@ -673,6 +678,7 @@ export class Herd {
   }
 
   async stop(): Promise<void> {
+    await this.owner.stopTeams();
     this.runner.stopDispatch();
     await this.herder?.stop();
     this.board.stop();

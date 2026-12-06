@@ -300,6 +300,7 @@ describe("help text", () => {
         expect.stringMatching(/^\/(记忆|memory)$/),
         expect.stringMatching(/^\/(简报|brief)$/),
         "/brief-run",
+        "/team",
         expect.stringMatching(/^\/(忘掉|forget)$/),
         expect.stringMatching(/^\/(恢复|restore)$/),
         "/help",

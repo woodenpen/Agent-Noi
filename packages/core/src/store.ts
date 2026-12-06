@@ -15,6 +15,7 @@ import type {
 import { HERDER_REQUESTS_READ_MAX, HerderStore } from "./herder-store.ts";
 import { MailboxStore, moveWatchesIntoMailbox } from "./mailbox-store.ts";
 import { ftsQuery, MEMORY_TABLES_SQL, MemoryStore } from "./memory-store.ts";
+import { ResearchTeamStore, TEAM_TABLE_SQL } from "./research-team-store.ts";
 import {
   type AuditRow,
   type DecisionRow,
@@ -84,6 +85,7 @@ export class Store {
   readonly herder: HerderStore;
   /** The Herder's mailbox (ADR 0099). */
   readonly mailbox: MailboxStore;
+  readonly researchTeams: ResearchTeamStore;
 
   private readonly stmtUpsertSession: StatementSync;
   private readonly stmtGetSession: StatementSync;
@@ -128,6 +130,7 @@ export class Store {
     this.memory = new MemoryStore(this.db, this.secrets);
     this.herder = new HerderStore(this.db);
     this.mailbox = new MailboxStore(this.db);
+    this.researchTeams = new ResearchTeamStore(this.db);
     this.stmtUpsertSession = this.db.prepare(
       "INSERT OR REPLACE INTO sessions(id, profile_id, cwd, state, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
     );
@@ -780,6 +783,10 @@ export class Store {
         const columns = this.db.prepare("PRAGMA table_info(mailbox_letters)").all();
         if (!columns.some((column) => column.name === "noi_vote")) this.db.exec(BRIEF_VOTE_SQL);
         this.db.prepare("UPDATE schema_version SET version = ?").run(20);
+      }
+      if (version < 21) {
+        this.db.exec(TEAM_TABLE_SQL);
+        this.db.prepare("UPDATE schema_version SET version = ?").run(21);
       }
     }
   }

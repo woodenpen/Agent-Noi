@@ -10,6 +10,17 @@ pnpm noi:eval
 
 The demo runs the CLI against an isolated SQLite database and ships its data. Node 22.18+ and pnpm are required. For your own feeds, workflow examples, benchmark results and design comparisons, see the [reading brief guide](docs/noi-reading-brief.md). [中文](README.zh-CN.md)
 
+## Compare several papers with a research team
+
+Select two to four reading letters and ask one question. For example, ask how two video-generation papers obtain their preference labels. Each reader sees one source. The editor compares the evidence cards, and the reviewer checks the draft against the quotes. The report keeps the original links and calls out sources that supplied no evidence. The owner can recall or resume the run from a new process.
+
+```sh
+pnpm noi:team-demo
+pnpm noi:team-eval
+```
+
+The demo works offline. To use a configured model, enter `/team start --model 1,2 How do the papers obtain preference labels?` in owner chat, using IDs from your mailbox. The optional real-model harness compares one direct request with a team on the same inputs. Our three development cases include an irrelevant paper the model cited and an accepted claim attributed to the wrong paper. [Architecture, experiments and commands](docs/noi-research-team.md) · [Recorded model responses](docs/experiments/noi-team-qwen.json)
+
 ## AgentHerd foundation
 
 The desktop pet, mailbox and task runtime below come from [zszz3/AgentHerd](https://github.com/zszz3/AgentHerd/tree/2ba3ddb69380b623eeaebf5a7c7aa2c5c8fd305c).

@@ -55,6 +55,7 @@ import {
   piModelEnv,
   placeModels,
   requestStream,
+  researchTeamModel,
   resolveModel,
   serviceKey,
   serviceReady,
@@ -1061,6 +1062,7 @@ export class Host implements HostApi {
       mode: config.mode ?? "assist",
       locale,
       profiles: this.herdProfiles(),
+      researchTeamModel: () => researchTeamModel(this.settings(), this.opts.secrets, this.opts.env),
       github: { run: this.opts.gh ?? runGh(withSystemProxy()) },
       socials: () => this.socialList.sources(),
       feeds: {

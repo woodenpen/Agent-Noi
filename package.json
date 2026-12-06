@@ -8,6 +8,9 @@
   "packageManager": "pnpm@11.18.0",
   "scripts": {
     "noi:demo": "node scripts/noi-demo.ts",
+    "noi:team-demo": "node scripts/noi-team-demo.ts",
+    "noi:team-eval": "node scripts/noi-team-eval.ts",
+    "noi:team-live": "node scripts/noi-team-live.ts",
     "noi:eval": "node scripts/noi-replay.ts",
     "noi:cranfield": "node scripts/noi-cranfield.ts",
     "check": "node scripts/check-lines.ts && biome check . && tsc --noEmit -p scripts && pnpm -r --parallel typecheck",

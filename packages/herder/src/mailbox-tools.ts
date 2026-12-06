@@ -298,6 +298,37 @@ const TOLD = "; tell the owner in one short line what you set up, in their words
 
 export function mailboxTools(host: HerderHost, turn: () => TurnContext): AgentTool[] {
   const tools: unknown[] = [];
+  if (host.recallResearchTeam) {
+    const recall = host.recallResearchTeam;
+    tools.push({
+      name: "research_team_recall",
+      label: "Recall a saved research comparison",
+      description:
+        "Read the owner's saved research comparisons. Omit id to list runs and their questions, then pass one run ID to inspect status, cited evidence and an accepted delivery.",
+      parameters: obj({ id: opt(str({ description: "Saved team run ID." })) }),
+      execute: async (_id: string, args: { id?: string }) => {
+        ownerAsked(turn, "recall research teams");
+        return ok(recall(args.id));
+      },
+    });
+  }
+  if (host.planResearchTeam) {
+    const preview = host.planResearchTeam;
+    tools.push({
+      name: "research_team_plan",
+      label: "Plan a research team",
+      description:
+        "When the owner wants a research comparison, select two to four distinct cited letters relevant to their question. Return a proposed reading team and commands for the owner.",
+      parameters: obj({
+        ids: arr(int({ minimum: 1 })),
+        question: str({ description: "The owner's research question." }),
+      }),
+      execute: async (_id: string, args: { ids: number[]; question: string }) => {
+        ownerAsked(turn, "plan a research team");
+        return ok(preview(args.ids, args.question));
+      },
+    });
+  }
   if (host.readResearchBrief !== undefined) {
     const read = host.readResearchBrief;
     tools.push({

@@ -10,6 +10,22 @@ pnpm noi:eval
 
 运行环境为 Node 22.18+ 和 pnpm。演示自带数据，在临时 SQLite 数据库中运行，无需模型账号。使用自己的订阅时，运行 `node packages/cli/bin/agentherd.ts brief import <订阅地址> <本地XML文件>`，然后用 `brief focus <主题>` 设置关注方向。使用方法、实验数据和开源调研见[研究简报指南](docs/noi-reading-brief.md)。[English](README.md)
 
+## 用一组子代理比较几篇论文
+
+假设你订阅了两篇视频生成论文，要回答“它们的偏好标签分别从哪里来？” 在简报里找到两封来信的编号，在和主管的对话里输入 `/team plan 1,2 两篇工作的偏好标签分别从哪里来？`。计划会列出原文链接。选择 `/team start --model 1,2 两篇工作的偏好标签分别从哪里来？`，系统就用你配置的主管模型分工阅读。每次可以选 2 到 4 份订阅材料，编号以自己信箱为准。
+
+| 哪部分 | 已经能做什么 | 从哪里看 |
+| --- | --- | --- |
+| 上游 AgentHerd | 桌面或飞书接收请求，主管协调外部工作代理，通过 ACP 管理任务、权限和状态。信箱、订阅、定时简报和 SQLite 存储也来自上游。 | [上游版本](https://github.com/zszz3/AgentHerd/tree/2ba3ddb69380b623eeaebf5a7c7aa2c5c8fd305c) |
+| Agent-Noi 个人简报 | 保存关注方向，在订阅中按主题检索，把转载合并为一条推荐，记住可撤销的来源反馈，保留来信编号和原文。可以把一条材料交给外部工作代理深入研究。 | [简报实现和评测](docs/noi-reading-brief.md) |
+| Agent-Noi 研究团队 | 多篇材料围绕同一个问题分工阅读。每个阅读者只看自己的一篇，编辑汇总证据，审阅者可以要求返工一次，之后还能取回上次的报告和原句。 | [调度器](packages/core/src/research-team.ts) · [证据校验](packages/core/src/research-team-workers.ts) |
+
+**调度怎样工作。** 选三篇材料时，主管先派两个阅读者。谁先交，空出来的位置就派给第三篇。三张卡都交回后，编辑才写比较，最后交给审阅者。每张卡包含来信编号、能在该篇材料中逐字找到的引文、以及这段话对问题说明了什么。材料没有回答问题时，阅读者可以交空卡。编辑漏引时，程序要求按有证据的来源逐项补写。
+
+**隔天回来能看到什么。** 每完成一步，主管就把结果存进 SQLite。一个阅读者失败时，已经完成的卡片保留。用 `/team show 任务ID` 能看卡在哪一步，`/team resume 任务ID` 补跑未完成的工作，`/team forget 任务ID` 删除这次保存的材料和结果。编辑和审阅者读取本次任务的证据卡，各阅读者都看不到其他人的对话。
+
+**怎样验证。** `pnpm noi:team-demo` 用三条公开论文的示例简介跑通流程，无需模型账户。`pnpm noi:team-eval` 固定每个角色的回答和等待时间，测量调度开销。在本次 Windows 回放中，串行和双并发耗时中位数为 368 和 228 毫秒，两者交出的引文一致。另用同一台机器上的 Qwen2.5-0.5B 跑了三道真实推理小题，团队有两题选中了预期来源，单次直接回答有一题。团队在记忆题里虽然选对两篇，仍把 Reflexion 的做法同时归给了 MemGPT。报告保留了原句，可以查出这类错误。[实验条件和复现命令](docs/noi-research-team.md#measurements) · [逐题模型输出](docs/experiments/noi-team-qwen.json)
+
 ## AgentHerd 基座
 
 下方介绍的桌宠、信箱和任务运行时来自 [zszz3/AgentHerd](https://github.com/zszz3/AgentHerd/tree/2ba3ddb69380b623eeaebf5a7c7aa2c5c8fd305c)。

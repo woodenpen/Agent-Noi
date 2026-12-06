@@ -137,6 +137,7 @@ export {
   type PiModelChoice,
   piModelEnv,
   requestStream,
+  researchTeamModel,
   resolveModel,
   serviceKey,
   serviceReady,

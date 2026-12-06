@@ -150,3 +150,18 @@ The fake channel, real core and mock worker exercise this path in
 [relay](../../packages/core/test/e2e/relay.e2e.test.ts). The
 [tool test](../../packages/herder/test/mailbox.test.ts) checks the owner's conversational
 retrieval and the boundary on a letter-triggered turn.
+
+### E2E-NOI-TEAM — Compare selected sources and resume a saved team
+
+The owner previews a comparison, starts it and receives the run ID before the result.
+A new slot admits the next reader as soon as a reader finishes. A quote from another
+source fails validation. Other completed cards survive a restart. An owner can resume
+missing steps, review the source links, recall the report later or forget the snapshot.
+An inbound letter or someone else's message cannot authorize a start or recall.
+
+The [owner channel test](../../packages/core/test/e2e/mailbox.e2e.test.ts),
+[coordinator tests](../../packages/core/test/research-team.test.ts),
+[Herder tools](../../packages/herder/test/mailbox.test.ts) and
+[CLI model endpoint test](../../packages/cli/test/research-team.test.ts) exercise
+these paths. The [model experiment](../noi-research-team.md#measurements) records
+both attributable claims and a real reviewer accepting a mistaken citation.

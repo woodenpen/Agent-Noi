@@ -291,6 +291,7 @@ const HELP_ZH = `status — 查看任务看板
 /记忆 [关键词] — 看主管记住了什么
 /简报 [help] — 研究订阅、关注主题与反馈
 /brief-run <来信编号> <agent> <目录> <研究问题> — 带原文链接启动研究任务
+/team [help] — 让研究团队比较几封来信的证据
 /忘掉 <编号> — 删掉一条记忆
 /恢复 <编号> — 找回删掉的记忆
 /help — 显示这个列表`;
@@ -304,6 +305,7 @@ const HELP_EN = `status — show the task board
 /memory [words] — what the Herder remembers
 /brief [help] — research subscriptions, focus and feedback
 /brief-run <letter-id> <agent> <dir> <question> — start a cited research task
+/team [help] — compare evidence from several reading letters
 /forget <id> — delete a memory
 /restore <id> — bring a deleted memory back
 /help — this list`;

@@ -22,6 +22,7 @@ import { MAILBOX_TARGET } from "./mailbox.ts";
 import { forgetMemory, memoryListText, restoreMemory } from "./memory-commands.ts";
 import { briefCommand, readingHandoff } from "./reading-brief.ts";
 import type { Relay } from "./relay.ts";
+import { researchTeamCommand } from "./research-team-command.ts";
 import { WORKSPACE_TARGET } from "./task-runner.ts";
 import type { Task } from "./tasks.ts";
 import { taskTitle } from "./tasks.ts";
@@ -40,6 +41,12 @@ interface OpenChoices {
 }
 
 export class OwnerCommands {
+  private readonly teamJobs = new Map<AbortController, Promise<void>>();
+
+  async stopTeams(): Promise<void> {
+    for (const controller of this.teamJobs.keys()) controller.abort();
+    await Promise.allSettled(this.teamJobs.values());
+  }
   /** Open questions from the Herder, by ask id. */
   private readonly asks = new Map<string, { ref: MessageRef; view: AskView; timer: Timer }>();
   /** Herder replies whose herd-ui choices can still be picked, by target (ADR 0074). */
@@ -308,6 +315,23 @@ export class OwnerCommands {
       case "brief":
         await say(ctx, briefCommand(ctx.store, command.input, ctx.opts.locale ?? "zh-CN").text);
         return;
+      case "team": {
+        const controller = new AbortController();
+        const locale = ctx.opts.locale ?? "zh-CN";
+        const job = researchTeamCommand(ctx.store, command.input, locale, {
+          ...(ctx.opts.researchTeamModel ? { model: ctx.opts.researchTeamModel } : {}),
+          signal: controller.signal,
+          started: async (id) =>
+            say(ctx, `${locale === "en" ? "Research team" : "研究团队"} · /team show ${id}`),
+        }).then((r) => say(ctx, r.text));
+        this.teamJobs.set(controller, job);
+        try {
+          await job;
+        } finally {
+          this.teamJobs.delete(controller);
+        }
+        return;
+      }
       case "forget":
         await say(ctx, forgetMemory(ctx.store.memory, command.target, ctx.texts));
         return;

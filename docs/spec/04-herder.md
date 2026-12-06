@@ -6,7 +6,9 @@ Applied ADRs: [0003](../adr/0003-herder-on-pi-agent-core.md), [0007](../adr/0007
 [0076](../adr/0076-westock-market-quotes-and-research-cli.md),
 [0077](../adr/0077-xueqiu-danjuan-fund-holdings.md),
 [0110](../adr/0110-one-tool-catalog-and-three-entry-tools.md),
-[0112](../adr/0112-zcode-the-owners-own-account-behind-zcode-acp.md).
+[0112](../adr/0112-zcode-the-owners-own-account-behind-zcode-acp.md),
+[0113](../adr/0113-personal-research-brief.md),
+[0114](../adr/0114-cited-research-teams.md).
 
 AgentHerd has three roles:
 
@@ -742,3 +744,15 @@ owner question with the same evidence, preserving their saved focus.
 `/brief-run <id> <agent> <dir> <question>` starts a normal task with that question and the
 source URL in its transcript. The user selects the worker and directory under the existing
 task rules. See [ADR 0113](../adr/0113-personal-research-brief.md).
+
+### Personal research teams
+
+On an owner turn the Herder can use `research_team_plan` to preview a comparison of
+two to four distinct reading letters. `research_team_recall` reads the saved runs or
+one run with its evidence. Only an explicit owner `/team start` dispatches readers,
+an editor and a reviewer. The default is a local extractive run. With `--model`, each
+role receives a separate tool-free call to the configured Herder model. Ready reader
+steps run within the per-run concurrency limit. Editing waits for all cards. A review
+can request one rewrite. The owner sees the quote, link, coverage and any failed step.
+Stored runs can be inspected, resumed and forgotten across restarts.
+See [ADR 0114](../adr/0114-cited-research-teams.md) and the [team guide](../noi-research-team.md).

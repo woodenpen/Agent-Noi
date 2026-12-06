@@ -45,13 +45,19 @@ const delivery: LetterDelivery = {
   ],
 };
 
-function setup(read?: (query?: string) => string) {
+function setup(
+  read?: (query?: string) => string,
+  plan?: (ids: number[], question: string) => string,
+  recall?: (id?: string) => string,
+) {
   const registration = registerFauxProvider();
   faux.push(registration);
   const filed: { id: number; fate: string; why: string }[] = [];
   const sources: MailboxSource[] = [];
   const { host, rec } = fakeHost({ mailbox: sources });
   if (read) host.readResearchBrief = read;
+  if (plan) host.planResearchTeam = plan;
+  if (recall) host.recallResearchTeam = recall;
   host.fileLetters = (items) => {
     filed.push(...items);
     return items.filter((i) => i.id > 100).map((i) => i.id);
@@ -66,6 +72,58 @@ function setup(read?: (query?: string) => string) {
 }
 
 describe("letters in the Herder (ADR 0099)", () => {
+  it("recalls a saved team only when the owner asks", async () => {
+    const reads: (string | undefined)[] = [];
+    const { herder, faux: f } = setup(undefined, undefined, (id) => {
+      reads.push(id);
+      return "Saved sources [#1] [#2]";
+    });
+    const request = () =>
+      fauxAssistantMessage([fauxToolCall("research_team_recall", { id: "saved" })], {
+        stopReason: "toolUse",
+      });
+    f.setResponses([
+      request(),
+      fauxAssistantMessage("Sources [#1] [#2]"),
+      request(),
+      fauxAssistantMessage("[quiet]"),
+    ]);
+    herder.ownerMessage("Remind me of my previous comparison");
+    await herder.idle();
+    herder.letters(delivery);
+    await herder.idle();
+    expect(reads).toEqual(["saved"]);
+    await herder.stop();
+  });
+  it("lets the lead agent propose distinct readings without launching a worker", async () => {
+    const calls: string[] = [];
+    const {
+      herder,
+      faux: f,
+      rec,
+    } = setup(undefined, (ids, q) => {
+      calls.push(q);
+      return `/team start ${ids.join(",")} ${q}`;
+    });
+    const propose = () =>
+      fauxAssistantMessage(
+        [fauxToolCall("research_team_plan", { ids: [1, 2], question: "Compare the papers" })],
+        { stopReason: "toolUse" },
+      );
+    f.setResponses([
+      propose(),
+      fauxAssistantMessage("Use /team start 1,2 Compare the papers"),
+      propose(),
+      fauxAssistantMessage("[quiet]"),
+    ]);
+    herder.ownerMessage("Compare the papers");
+    await herder.idle();
+    herder.letters(delivery);
+    await herder.idle();
+    expect(calls).toEqual(["Compare the papers"]);
+    expect(rec.started).toEqual([]);
+    await herder.stop();
+  });
   it("offers a read-only cited brief to an owner turn and refuses the same tool on incoming letters", async () => {
     const queries: (string | undefined)[] = [];
     const {

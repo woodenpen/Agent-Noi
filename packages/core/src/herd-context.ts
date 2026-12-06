@@ -32,6 +32,7 @@ import type { AppTools, HerdReport, McpGateway } from "./mcp-gateway.ts";
 import type { Completer, Embedder } from "./memory-store.ts";
 import type { Outbox } from "./outbox.ts";
 import type { Registry } from "./registry.ts";
+import type { TeamModel } from "./research-team-workers.ts";
 import type { SocialSource } from "./social-watch.ts";
 import type { SourceHealth } from "./source-health.ts";
 import type { Store } from "./store.ts";
@@ -92,6 +93,8 @@ export interface HerdOptions {
   embedder?: Embedder;
   /** A cheap model the Herder uses to rank past cases. */
   memoryComplete?: Completer;
+  /** The owner's chosen Herder model used for explicit --model research teams. */
+  researchTeamModel?: () => TeamModel | undefined;
   /**
    * The stdio MCP server that reaches this Herd's gateway with the given task token
    * (docs/spec/09-agent-tools.md §1). Without it, agents get no MCP servers.

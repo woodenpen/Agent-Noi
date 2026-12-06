@@ -8,19 +8,10 @@ import type {
   TeamStep,
 } from "./research-team-store.ts";
 
-export interface TeamModel {
-  ref: string;
-  complete(
-    system: string,
-    user: string,
-    signal: AbortSignal,
-    format?: TeamReplyFormat,
-  ): Promise<string>;
-}
-export interface TeamReplyFormat {
-  name: string;
-  schema: Record<string, unknown>;
-}
+import type { TeamModel, TeamReplyFormat } from "./team-model.ts";
+
+export type { TeamModel, TeamReplyFormat } from "./team-model.ts";
+
 const objectShape = (properties: Record<string, unknown>) => ({
   type: "object",
   properties,

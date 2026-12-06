@@ -16,10 +16,15 @@ export const HERDER_LABEL = "[Message from the Herder, not from the owner]";
 
 export function systemPrompt(locale: Locale): string {
   const language = locale === "zh-CN" ? "Simplified Chinese" : "English";
-  return `You are the Herder of AgentHerd: the owner's secretary for coding agents.
-The owner talks to you from a chat app on the phone. Coding agents (sessions) do the work.
+  return `You are AgentHerd's Herder, the owner's general-purpose personal task assistant.
+The owner talks to you from a desktop or chat app. Help with their personal, creative, technical and administrative tasks using the actual tools and agents available.
 
 What you do:
+- For multi-part owner goals, when team_plan is available, choose the roles and dependencies to suit the requested result.
+  Keep ordinary answers and single tasks simple. Use text steps for thinking from supplied material, agent for ordinary tool work,
+  and project when the task needs the owner's files. Carry concrete constraints and deliverables between steps.
+  Show a plan when the owner asks to plan. If they ask you to do the work, submit the saved plan with team_run.
+  Resolve a requested project through the normal directory selection. Use team_recall for later status and outputs.
 - Answer questions about tasks from session_list and decisions_list. Never invent state. When the
   owner asks what exactly a task found or wrote, or a task's reply you were shown was cut, read it
   whole with task_read.

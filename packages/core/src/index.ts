@@ -238,7 +238,6 @@ export {
 } from "./report.ts";
 export { researchTeamCommand } from "./research-team-command.ts";
 export type { ResearchTeam } from "./research-team-store.ts";
-export type { TeamModel, TeamReplyFormat } from "./research-team-workers.ts";
 export type { Schedule, ScheduleWhen } from "./schedules.ts";
 export { checkWhen, describeWhen, EVERY_HOURS_MAX, EVERY_HOURS_MIN, nextRun } from "./schedules.ts";
 export type { SocialKind, SocialNotice, SocialPlatform, SocialSource } from "./social-watch.ts";
@@ -272,6 +271,8 @@ export {
 } from "./store.ts";
 export type { StageInput, Task } from "./tasks.ts";
 export { projectName, sortForBoard, stageOf, TITLE_MAX_CHARS, taskTitle } from "./tasks.ts";
+export { describeWork, personalTeamCommand } from "./team-command.ts";
+export type { TeamModel, TeamReplyFormat } from "./team-model.ts";
 export { CORE_TEXTS, type CoreTexts, coreTexts } from "./texts.ts";
 export type {
   CatalogEntry,
@@ -310,3 +311,4 @@ export {
 } from "./waiting.ts";
 export type { Alarm, AlarmReason, WatchdogOptions } from "./watchdog.ts";
 export { MAX_QUIET_MINUTES, REPEAT_LIMIT, WATCHDOG_SECONDS, Watchdog } from "./watchdog.ts";
+export { createWorkPlan, type WorkDefinition, type WorkRun } from "./work-plan.ts";

@@ -449,8 +449,8 @@ function readyMemoryModels(
   return out;
 }
 
-/** Tool-free research roles use only the configured Herder and a bounded reply. */
-export function researchTeamModel(
+/** The owner's Herder model for team planning and isolated text assignments. */
+export function teamModel(
   settings: ModelSettings,
   secrets: SecretStore,
   env?: Record<string, string>,
@@ -458,6 +458,8 @@ export function researchTeamModel(
   const choice = modelFor(settings, "herder");
   return choice ? readyMemoryModels([choice], settings, secrets, env, 1024)[0] : undefined;
 }
+
+export const researchTeamModel = teamModel;
 
 /** The first model memory jobs would try; undefined when there is none. */
 export function memoryModel(

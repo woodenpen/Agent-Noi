@@ -7,8 +7,8 @@ Suppose you follow video alignment papers through a lab, a weekly roundup and Ha
 From the repository root, run `pnpm install --frozen-lockfile` with Node 22.18+ and pnpm. The demo starts a fresh CLI process for each step. It uses an isolated temporary home, displays the evidence, records a vote, and reopens the database.
 
 ```sh
-pnpm noi:demo
-pnpm noi:eval
+pnpm noi:brief-demo
+pnpm noi:brief-eval
 node scripts/noi-replay.ts --json
 ```
 

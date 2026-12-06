@@ -143,6 +143,7 @@ export {
   serviceReady,
   TEST_TIMEOUT_MS,
   type TestResult,
+  teamModel,
   testModel,
 } from "./models.ts";
 export {

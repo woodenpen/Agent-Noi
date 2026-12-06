@@ -22,11 +22,12 @@ import { MAILBOX_TARGET } from "./mailbox.ts";
 import { forgetMemory, memoryListText, restoreMemory } from "./memory-commands.ts";
 import { briefCommand, readingHandoff } from "./reading-brief.ts";
 import type { Relay } from "./relay.ts";
-import { researchTeamCommand } from "./research-team-command.ts";
 import { WORKSPACE_TARGET } from "./task-runner.ts";
 import type { Task } from "./tasks.ts";
 import { taskTitle } from "./tasks.ts";
+import { personalTeamCommand } from "./team-command.ts";
 import { WAIT_TARGET } from "./waiting.ts";
+import { workAgent } from "./work-acp.ts";
 
 /** Longest owner message that goes in whole; the rest is saved as a file (ADR 0083). */
 export const OWNER_TEXT_MAX = 8000;
@@ -42,6 +43,26 @@ interface OpenChoices {
 
 export class OwnerCommands {
   private readonly teamJobs = new Map<AbortController, Promise<void>>();
+
+  runTeam(input: string): Promise<void> {
+    const ctx = this.ctx,
+      locale = ctx.opts.locale ?? "zh-CN",
+      controller = new AbortController();
+    const profiles = ctx.opts.profiles.filter((p) => p.id !== "zcode");
+    const ordinary = profiles.filter((p) => !p.ownModels);
+    const preferred = ordinary.find((p) => p.id === "pi") ?? ordinary[0];
+    const model = ctx.opts.teamModel ?? ctx.opts.researchTeamModel;
+    const job = personalTeamCommand(ctx.store, input, locale, {
+      ...(model ? { model } : {}),
+      profiles: profiles.map((p) => p.id),
+      ...(preferred ? { defaultProfile: preferred.id } : {}),
+      agent: workAgent(ctx, this.tasks),
+      signal: controller.signal,
+      started: (id) => say(ctx, `${locale === "en" ? "Team" : "任务团队"} · /team show ${id}`),
+    }).then((r) => say(ctx, r.text));
+    this.teamJobs.set(controller, job);
+    return job.finally(() => this.teamJobs.delete(controller));
+  }
 
   async stopTeams(): Promise<void> {
     for (const controller of this.teamJobs.keys()) controller.abort();
@@ -315,23 +336,9 @@ export class OwnerCommands {
       case "brief":
         await say(ctx, briefCommand(ctx.store, command.input, ctx.opts.locale ?? "zh-CN").text);
         return;
-      case "team": {
-        const controller = new AbortController();
-        const locale = ctx.opts.locale ?? "zh-CN";
-        const job = researchTeamCommand(ctx.store, command.input, locale, {
-          ...(ctx.opts.researchTeamModel ? { model: ctx.opts.researchTeamModel } : {}),
-          signal: controller.signal,
-          started: async (id) =>
-            say(ctx, `${locale === "en" ? "Research team" : "研究团队"} · /team show ${id}`),
-        }).then((r) => say(ctx, r.text));
-        this.teamJobs.set(controller, job);
-        try {
-          await job;
-        } finally {
-          this.teamJobs.delete(controller);
-        }
+      case "team":
+        await this.runTeam(command.input);
         return;
-      }
       case "forget":
         await say(ctx, forgetMemory(ctx.store.memory, command.target, ctx.texts));
         return;

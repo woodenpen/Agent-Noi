@@ -8,7 +8,8 @@ Applied ADRs: [0003](../adr/0003-herder-on-pi-agent-core.md), [0007](../adr/0007
 [0110](../adr/0110-one-tool-catalog-and-three-entry-tools.md),
 [0112](../adr/0112-zcode-the-owners-own-account-behind-zcode-acp.md),
 [0113](../adr/0113-personal-research-brief.md),
-[0114](../adr/0114-cited-research-teams.md).
+[0114](../adr/0114-cited-research-teams.md),
+[0115](../adr/0115-general-personal-task-teams.md).
 
 AgentHerd has three roles:
 
@@ -756,3 +757,14 @@ steps run within the per-run concurrency limit. Editing waits for all cards. A r
 can request one rewrite. The owner sees the quote, link, coverage and any failed step.
 Stored runs can be inspected, resumed and forgotten across restarts.
 See [ADR 0114](../adr/0114-cited-research-teams.md) and the [team guide](../noi-research-team.md).
+
+### General personal task teams
+
+The Herder can build an arbitrary goal-driven graph with `team_plan`, submit it with
+`team_run`, and inspect saved outputs with `team_recall`. These tools work independently
+of mailbox configuration. A fresh owner request supplies the goal. A named project
+must pass the existing owner directory selection. Text nodes use the configured
+model. Scratch and project nodes start real ACP tasks through the normal task runner.
+The coordinator dispatches ready nodes by downstream path length and saves each
+result. A declared output file must exist inside the selected project before the
+dependent steps receive its receipt. See [ADR 0115](../adr/0115-general-personal-task-teams.md).

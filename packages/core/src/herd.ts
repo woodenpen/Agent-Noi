@@ -49,9 +49,11 @@ import { OWNER_CARDS_KEEP, Store, type TranscriptEntry } from "./store.ts";
 import { applyReport, onAlarm, restage } from "./task-report.ts";
 import { TaskRunner, unfinished } from "./task-runner.ts";
 import type { Task } from "./tasks.ts";
+import { describeWork, listWork } from "./team-command.ts";
 import { type CoreTexts, coreTexts } from "./texts.ts";
 import { WaitWatch } from "./waiting.ts";
 import { Watchdog } from "./watchdog.ts";
+import { createWorkPlan } from "./work-plan.ts";
 import { Workspaces } from "./workspace.ts";
 
 export type {
@@ -270,6 +272,27 @@ export class Herd {
           ...(p.ownModels === true ? { ownModels: true } : {}),
         })),
       tasks: () => this.tasks(),
+      planWork: (definition) => createWorkPlan(this.store, definition).id,
+      readWork: (id, key) => {
+        const locale = this.opts.locale ?? DEFAULT_LOCALE;
+        if (!id) return listWork(this.store, locale);
+        const r = this.store.workTeams.get(id);
+        if (!r) throw new Error("Unknown team.");
+        return describeWork(r, locale, key);
+      },
+      launchWork: (id, dir, profile) => {
+        const plan = this.store.workTeams.get(id);
+        if (!plan) throw new Error("Unknown team.");
+        if (!dir && plan.steps.some((s) => s.mode === "project" && s.state !== "done"))
+          throw new Error("Select the project folder for this task.");
+        const command = [
+          "run",
+          id,
+          ...(profile ? ["--agent", profile] : []),
+          ...(dir ? ["--dir", dir] : []),
+        ].join(" ");
+        void this.owner.runTeam(command).catch(() => {});
+      },
       taskProfileId: (taskId) => this.ctx.following.get(taskId)?.profile.id,
       openTasks: () => this.openTasks(),
       transcript: (taskId) => this.store.transcript(taskId),
@@ -678,8 +701,8 @@ export class Herd {
   }
 
   async stop(): Promise<void> {
-    await this.owner.stopTeams();
     this.runner.stopDispatch();
+    await this.owner.stopTeams();
     await this.herder?.stop();
     this.board.stop();
     this.ctx.watchdog.stop();

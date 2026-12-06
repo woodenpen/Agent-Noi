@@ -16,6 +16,7 @@ import { HERDER_REQUESTS_READ_MAX, HerderStore } from "./herder-store.ts";
 import { MailboxStore, moveWatchesIntoMailbox } from "./mailbox-store.ts";
 import { ftsQuery, MEMORY_TABLES_SQL, MemoryStore } from "./memory-store.ts";
 import { ResearchTeamStore, TEAM_TABLE_SQL } from "./research-team-store.ts";
+import { RunStore, runTableSql } from "./run-store.ts";
 import {
   type AuditRow,
   type DecisionRow,
@@ -52,6 +53,7 @@ import {
   TRANSCRIPT_TABLE_SQL,
 } from "./store-schema.ts";
 import type { Task } from "./tasks.ts";
+import type { WorkRun } from "./work-plan.ts";
 import type { TaskWorkspace } from "./workspace.ts";
 
 export type { AuditRow, DecisionRow, SessionRow, StoredItem } from "./store-rows.ts";
@@ -86,6 +88,7 @@ export class Store {
   /** The Herder's mailbox (ADR 0099). */
   readonly mailbox: MailboxStore;
   readonly researchTeams: ResearchTeamStore;
+  readonly workTeams: RunStore<WorkRun>;
 
   private readonly stmtUpsertSession: StatementSync;
   private readonly stmtGetSession: StatementSync;
@@ -131,6 +134,7 @@ export class Store {
     this.herder = new HerderStore(this.db);
     this.mailbox = new MailboxStore(this.db);
     this.researchTeams = new ResearchTeamStore(this.db);
+    this.workTeams = new RunStore(this.db, "noi_work_teams");
     this.stmtUpsertSession = this.db.prepare(
       "INSERT OR REPLACE INTO sessions(id, profile_id, cwd, state, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
     );
@@ -787,6 +791,10 @@ export class Store {
       if (version < 21) {
         this.db.exec(TEAM_TABLE_SQL);
         this.db.prepare("UPDATE schema_version SET version = ?").run(21);
+      }
+      if (version < 22) {
+        this.db.exec(runTableSql("noi_work_teams"));
+        this.db.prepare("UPDATE schema_version SET version = ?").run(22);
       }
     }
   }

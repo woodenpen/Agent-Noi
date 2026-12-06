@@ -165,3 +165,14 @@ The [owner channel test](../../packages/core/test/e2e/mailbox.e2e.test.ts),
 [CLI model endpoint test](../../packages/cli/test/research-team.test.ts) exercise
 these paths. The [model experiment](../noi-research-team.md#measurements) records
 both attributable claims and a real reviewer accepting a mistaken citation.
+
+### E2E-NOI-WORK — General owner goals and real file delivery
+
+An owner imports a plan and starts it from the CLI. Tool work is forwarded to the running
+local host. An ACP child uses the selected workspace. The coordinator checks the promised
+file and records the native task ID and receipt. An outsider's message starts nothing.
+Completing and reopening the team cannot reissue its accepted action. The same scheduler
+supports independent outputs, a join, text-only requests and explicit reconciliation.
+[CLI-to-host test](../../packages/cli/test/work-team.test.ts),
+[Herder tool boundaries](../../packages/herder/test/work-team.test.ts) and
+[scheduler tests](../../packages/core/test/work-team.test.ts) cover these behaviors.

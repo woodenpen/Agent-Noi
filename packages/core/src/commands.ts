@@ -143,6 +143,7 @@ export function parseCommand(text: string): Command {
     case "memory":
       return { kind: "memory", query: rest.trim() };
     case "team":
+    case "团队":
     case "研究团队":
       return { kind: "team", input: rest.trim() };
     case "简报":

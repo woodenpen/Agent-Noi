@@ -1,25 +1,21 @@
 # Agent-Noi
 
-Agent-Noi turns research subscriptions into a personal reading brief. Set a topic such as `video preference generation`, open the evidence behind each result, rate a source through a letter, and hand one citation to a research task with your own question.
+Agent-Noi is a general-purpose personal task agent built on AgentHerd. Give the Herder a goal, the material you want it to use, and the result you need. It can answer directly, start one worker, or coordinate several workers with different assignments and dependencies. A team can draft an invitation, turn product changes into release notes, work in a project folder or compare information. The goal determines the plan.
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm noi:demo
-pnpm noi:eval
 ```
 
-The demo runs the CLI against an isolated SQLite database and ships its data. Node 22.18+ and pnpm are required. For your own feeds, workflow examples, benchmark results and design comparisons, see the [reading brief guide](docs/noi-reading-brief.md). [中文](README.zh-CN.md)
+Use Node 22.18+ and pnpm. The offline demo runs three different plans. Two use deterministic text fixtures. The third starts an actual ACP subprocess, reads three receipts and writes a Markdown report in a temporary project. The coordinator checks the resulting file before handing it to the next step. [General task guide](docs/personal-task-teams.md) · [中文](README.zh-CN.md)
 
-## Compare several papers with a research team
+## Give the team a goal
 
-Select two to four reading letters and ask one question. For example, ask how two video-generation papers obtain their preference labels. Each reader sees one source. The editor compares the evidence cards, and the reviewer checks the draft against the quotes. The report keeps the original links and calls out sources that supplied no evidence. The owner can recall or resume the run from a new process.
+In owner chat, ask naturally, for example “Find a meeting day from these availabilities and draft the invite.” The Herder can save a graph with `team_plan`, execute it with `team_run` and answer later questions with `team_recall`. Use `/team plan GOAL` for a preview or `/team do GOAL` to plan and run. For a specific output, `/team plan --file output.md -- GOAL` records an explicit project file requirement. Run that plan with `/team run ID --agent PROFILE --dir ABSOLUTE_FOLDER`.
 
-```sh
-pnpm noi:team-demo
-pnpm noi:team-eval
-```
+Ready steps with the longest remaining chain run first, up to the chosen concurrency limit. Each receives the owner goal, shared background and its direct predecessors' outputs. The runtime saves each delivery. Text steps generate text. ACP steps use AgentHerd's real task runtime, tools, workspace sync and approvals. Declared file outputs are checked in the owner's folder. A stopped run can be inspected, resumed or reconciled against work already done. [Scheduler](packages/core/src/work-team.ts) · [ACP integration](packages/core/src/work-acp.ts)
 
-The demo works offline. To use a configured model, enter `/team start --model 1,2 How do the papers obtain preference labels?` in owner chat, using IDs from your mailbox. The optional real-model harness compares one direct request with a team on the same inputs. Our three development cases include an irrelevant paper the model cited and an accepted claim attributed to the wrong paper. [Architecture, experiments and commands](docs/noi-research-team.md) · [Recorded model responses](docs/experiments/noi-team-qwen.json)
+Topic-based reading briefs and cited subscription comparisons are optional workflows. Use `pnpm noi:brief-demo` or `pnpm noi:team-demo` to try them. The general task team works with an empty mailbox. [Reading brief](docs/noi-reading-brief.md) · [Cited comparisons](docs/noi-research-team.md)
 
 ## AgentHerd foundation
 

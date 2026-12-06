@@ -123,6 +123,9 @@ export interface HerderPlugins {
 }
 
 export interface HerderHost {
+  planWork?(definition: import("./work-plan.ts").WorkDefinition): string;
+  readWork?(id?: string, key?: string): string;
+  launchWork?(id: string, dir?: string, profile?: string): void;
   readonly locale: Locale;
   readonly texts: CoreTexts;
   readonly userHome: string;

@@ -185,3 +185,7 @@ A team with two named tool workers keeps their distinct assignments. A revised e
 ### E2E-NOI-RECAP — Read the same delivery with a changed personal preference
 
 A team delivers a JSON record and a letter after an internal preparation step. The owner reads a numbered recap, edits the reply style and reads it again, then forgets the field. Both originals and all attempt counts stay identical. The recap model sees the terminal passages and one style value. An obsolete or invalid selection yields either the current default excerpts or an indication that the delivery changed. [Recap tests](../../packages/core/test/work-recap.test.ts) · [Owner-only chat tool](../../packages/herder/test/work-team.test.ts)
+
+### E2E-NOI-DESKTOP — Work without pairing a chat account
+
+Start with a fresh profile. The host accepts a desktop command, saves the owner's preferred name and schedules a timer before any remote adapter is created. Pair and unlink a test bot. The original host, timer and profile remain available and the desktop still answers. A different account or a replaced bot cannot answer an owner card. Local approvals keep their original provenance. [Host lifecycle](../../packages/host/test/host.test.ts) · [Transport and cards](../../packages/host/test/pet.test.ts)

@@ -318,7 +318,7 @@ export function eventOf(text: string): { task?: string; text: string } {
 
 /** The line under 「主管」 at the top of the conversation. */
 export function statusOf(connected: boolean, working: number): string {
-  if (!connected) return "还没连上飞书";
+  if (!connected) return "本机助手尚未就绪";
   return working > 0 ? `飞书已连接 · ${working} 个任务在跑` : "飞书已连接";
 }
 

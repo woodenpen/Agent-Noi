@@ -334,7 +334,8 @@ export class Inbox {
   private async show(entry: Entry): Promise<void> {
     const { channel, store } = this.opts;
     const open = this.card;
-    if (!entry.separateCard && open?.entries.some((e) => !e.closing)) {
+    // An approval tied to the paired account needs its own delivery receipt.
+    if (!entry.channelApproval && open?.entries.some((e) => !e.closing)) {
       const card = open;
       card.entries.push(entry);
       entry.card = card;
@@ -353,9 +354,12 @@ export class Inbox {
     if (!entry.separateCard) this.card = card;
     let ref: MessageRef;
     try {
-      ref = await channel.send(this.cardView(card));
+      ref = await channel.send(
+        this.cardView(card),
+        entry.channelApproval ? "paired-owner" : undefined,
+      );
     } catch (error) {
-      if (!entry.separateCard) throw error;
+      if (!entry.channelApproval) throw error;
       store.audit("channel.error", { op: "send", itemId: entry.item.id });
       if (!entry.closing) {
         entry.closing = true;

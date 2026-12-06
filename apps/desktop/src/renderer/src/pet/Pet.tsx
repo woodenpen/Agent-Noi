@@ -1139,7 +1139,7 @@ export function Pet() {
     <div className="pet-talk">
       {armLine}
       {arm?.kind !== "arm" && waiting}
-      {offline && <div className="pet-note">AgentHerd 还没连上飞书，先在 App 里设置好。</div>}
+      {offline && <div className="pet-note">本机助手正在连接，稍后即可发送。</div>}
       {note !== undefined && <div className="pet-note">{note}</div>}
       {drops.length > 0 && (
         <div className="pet-drops">

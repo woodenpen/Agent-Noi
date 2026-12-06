@@ -530,7 +530,7 @@ describe("the conversation's new look (ADR 0073)", () => {
   });
 
   it("says how AgentHerd is doing under 主管, and names models short", () => {
-    expect(statusOf(false, 2)).toBe("还没连上飞书");
+    expect(statusOf(false, 2)).toBe("本机助手尚未就绪");
     expect(statusOf(true, 0)).toBe("飞书已连接");
     expect(statusOf(true, 2)).toBe("飞书已连接 · 2 个任务在跑");
     expect(modelName("deepseek/deepseek-flash")).toBe("deepseek-flash");

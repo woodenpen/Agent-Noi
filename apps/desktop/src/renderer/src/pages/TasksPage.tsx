@@ -190,7 +190,7 @@ export function TasksPage() {
           <EmptyState
             icon={<ListTodo size={18} strokeWidth={1.75} />}
             title="还没有任务"
-            text="在飞书里跟主管说要做什么，它会替你开任务。"
+            text="在「对话」里跟主管说要做什么，它会替你开任务。"
           />
         </div>
       </div>
@@ -225,11 +225,11 @@ export function TasksPage() {
       <Segmented label="筛选任务" options={FILTERS} value={filter} onChange={setFilter} />
       {nothing && <p className="px-0.5 text-ink-muted text-md">{FILTER_EMPTY[filter]}</p>}
 
-      {showOwner && taskGroup("等你处理", owner, "在飞书里批准或拒绝")}
+      {showOwner && taskGroup("等你处理", owner, "在「对话」里批准或拒绝")}
       {showOwner && others.length > 0 && (
         <Section
           title={<CountTitle title="其他请求" count={others.length} />}
-          hint="不属于哪个任务的请求，也在飞书里批准或拒绝"
+          hint="不属于哪个任务的请求，也在「对话」里批准或拒绝"
         >
           <Group>
             {others.map((item) => (

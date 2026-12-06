@@ -276,7 +276,7 @@ export function HerderActivity() {
         <EmptyState
           icon={<History size={18} />}
           title="还没有记录"
-          text="在飞书里跟主管说句话，它的每一步都会记在这里。"
+          text="在「对话」里跟主管说句话，它的每一步都会记在这里。"
         />
       </Group>
     );

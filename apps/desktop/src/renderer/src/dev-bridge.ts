@@ -351,7 +351,7 @@ function installFakeBridge(): void {
     ...(petSim === "waiting" ? [waitingCard] : []),
   ];
   let pet: PetView = {
-    connected: sim !== "fresh" && sim !== "network",
+    connected: true,
     last: petHistory.at(-1),
     history: petHistory,
     cards: petCards,
@@ -891,8 +891,7 @@ function installFakeBridge(): void {
     disconnectDingTalk: clearDingTalk,
     pet: () => delay(pet),
     petSay: (text, paths = []) => {
-      if (!pet.connected)
-        return Promise.reject(new Error("AgentHerd 还没连上飞书，先在 App 里设置好"));
+      if (!pet.connected) return Promise.reject(new Error("本机助手尚未就绪，请稍后重试"));
       const files = paths.map((p) => `[主人拖来文件「${p.split("/").at(-1)}」：${p}]`);
       const said = [text, ...files].filter((x) => x !== "").join("\n");
       petLine({ kind: "owner", text: said });
@@ -1383,6 +1382,11 @@ function installFakeBridge(): void {
       );
     },
     status: () => delay(status),
+    disconnectFeishu: () => {
+      status = { ...status, channel: { bound: false, connected: false } };
+      emit({ topic: "status", data: structuredClone(status) });
+      return delay(status);
+    },
     reconnect: () => {
       // The second try connects.
       if (status.channel.bound) {

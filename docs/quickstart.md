@@ -2,14 +2,14 @@
 
 [简体中文](quickstart.zh-CN.md) · [Installation and offline demo](../README.md#quick-start)
 
-After the installation on the home page, open a terminal in `Agent-Noi`. Try your own prompt with a local model. For ongoing conversations, personal memory and notifications, use the desktop app and Feishu.
+After the installation on the home page, open a terminal in `Agent-Noi`. Try your own prompt with a local model. For ongoing conversations, personal memory and notifications, open the desktop app.
 
 ## Try a prompt with a local model
 
 This example uses a local OpenAI Chat Completions server that accepts requests without a key. If one is already running, open its `/v1/models` address in a browser and note a model `id`. For example, to start llama.cpp, open a separate terminal and replace `model.gguf` with the path to your weights. On Windows, use `.\llama-server.exe` when running from the executable's folder. [llama.cpp downloads](https://github.com/ggml-org/llama.cpp/releases) · [Example Qwen GGUF weights](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF)
 
 ```sh
-llama-server -m "model.gguf" --alias noi-local --host 127.0.0.1 --port 8080 --ctx-size 8192
+llama-server -m "model.gguf" --jinja --ctx-size 32768 --parallel 1 --alias noi-local --host 127.0.0.1 --port 8080
 ```
 
 Leave the server running. From the repository terminal, submit a goal. Substitute your server's address and model ID if they differ.
@@ -38,23 +38,29 @@ node packages/cli/bin/agentherd.ts team list
 node packages/cli/bin/agentherd.ts team show ID
 ```
 
-## Work from the desktop or Feishu
+## Start a desktop conversation
 
 On Windows or macOS, start the app from the repository terminal. The first launch prepares Electron and builds the interface.
 
 ```sh
-pnpm --filter @agentherd/desktop start
+pnpm noi:desktop
 ```
 
-1. The current source build opens with a welcome screen labeled AgentHerd. Start setup, choose your name and desktop figure, then scan the QR code with your Feishu or Lark account. You can explore settings first. Desktop conversations need a completed pairing.
-2. Add a model service you can access. For the local server above, add a custom service with its address and model ID and leave the key empty. Select the Herder model and test it.
-3. Click the desktop figure to chat or message the paired bot in Feishu. Tell it “Use a numbered list when you recap work for me.” Then send this task **in chat**.
+1. On the Agent-Noi welcome screen, click **开始**, enter your preferred name and choose a desktop figure.
+2. Add a model service. For the local server above, choose **自定义服务** (Custom service), enter the Base URL and model ID, and leave the key empty if the server accepts anonymous local requests. Save, select the model for the supervisor, and wait for its test.
+3. Click **进入 Agent-Noi** and open **对话** (Chat) in the sidebar. The desktop figure opens the same conversation. Tell Noi “Use a numbered list when you recap work for me.” Then send this task in chat.
 
 ```text
 /team do --text Our release adds CSV export and fixes text contrast in dark mode. Draft a customer update and a separate acceptance checklist for QA.
 ```
 
 Check that both deliverables cover the two supplied changes. Find the task ID with `/team list`. Use `/team show ID STEP` to read one step's original output and `/team recap ID` to get excerpts in your current reply style.
+
+### Continue from your phone (optional)
+
+Under **设置 → 飞书 · 可选** (Settings → Feishu), choose **扫码绑定** and scan with Feishu or Lark. New messages, task results and actionable cards then reach the phone. Deliveries made before pairing or while disconnected remain available on the desktop. **解除绑定** unlinks the bot and keeps local work and memory. WeCom and DingTalk writes that require confirmation through a paired channel retain that requirement.
+
+The supervisor, workers and memory store live on the machine running Agent-Noi. Closing the Windows window to the tray or closing the macOS main window can leave the host running. A sleeping or powered-off machine, or a stopped host process, cannot process new messages. For all-day access, run the host on an always-on machine with access to the model and working directories, and pair Feishu there.
 
 ### Ask a worker to deliver a file
 

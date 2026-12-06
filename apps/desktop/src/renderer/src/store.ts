@@ -14,6 +14,7 @@ import type {
   LoginView,
   MailboxView,
   ModelsView,
+  PetView,
   PluginView,
   ProviderView,
   RemoteHost,
@@ -40,6 +41,7 @@ export type Stage = Task["stage"];
 export type Mode = HostStatus["mode"];
 
 export type Page =
+  | "chat"
   | "tasks"
   | "herders"
   | "memory"
@@ -61,6 +63,7 @@ interface AppState {
   loaded: boolean;
   status: HostStatus | undefined;
   tasks: TasksView | undefined;
+  pet: PetView | undefined;
   models: ModelsView | undefined;
   agents: AgentView[];
   /** 应用连接 › 应用 (Composio); loaded when the section shows. */
@@ -103,6 +106,7 @@ interface AppState {
 }
 
 const PAGES: readonly Page[] = [
+  "chat",
   "tasks",
   "herders",
   "memory",
@@ -138,6 +142,7 @@ export const useApp = create<AppState>()((set, get) => ({
   loaded: false,
   status: undefined,
   tasks: undefined,
+  pet: undefined,
   models: undefined,
   agents: [],
   apps: undefined,
@@ -153,7 +158,7 @@ export const useApp = create<AppState>()((set, get) => ({
   docs: undefined,
   providers: [],
   setup: undefined,
-  page: hashPage() ?? "tasks",
+  page: hashPage() ?? "chat",
   // "#onboarding" opens the first run at once, for previews and screenshots.
   firstRun: window.location.hash === "#onboarding",
   toasts: [],
@@ -215,16 +220,19 @@ export function applyModels(models: ModelsView | undefined): void {
   if (models !== undefined) useApp.setState({ models });
 }
 
-/** True when setup is not finished: no Feishu binding or no Herder model. */
+/** True when setup is not finished: the owner still needs to choose a model. */
 export function needsOnboarding(status: HostStatus | undefined, models: ModelsView | undefined) {
   if (status === undefined || models === undefined) return false;
-  return !status.channel.bound || models.roles.herder === undefined;
+  return models.roles.herder === undefined;
 }
 
 function applyEvent(event: HostEvent): void {
   switch (event.topic) {
     case "status":
       useApp.setState({ status: event.data });
+      break;
+    case "pet":
+      useApp.setState({ pet: event.data });
       break;
     case "tasks":
       useApp.setState({ tasks: event.data });
@@ -284,13 +292,14 @@ async function refreshStatus(): Promise<void> {
 export async function loadAll(quiet = false): Promise<boolean> {
   try {
     const h = host();
-    const [status, tasks, models, providers, setup, agents] = await Promise.all([
+    const [status, tasks, models, providers, setup, agents, pet] = await Promise.all([
       h.status(),
       h.tasks(),
       h.models(),
       h.providers(),
       h.setupState(),
       h.agents(),
+      h.pet(),
     ]);
     const first = !useApp.getState().loaded;
     useApp.setState({
@@ -300,6 +309,7 @@ export async function loadAll(quiet = false): Promise<boolean> {
       providers,
       setup,
       agents,
+      pet,
       connected: true,
       loaded: true,
     });
@@ -322,6 +332,7 @@ export function startStore(): void {
   started = true;
   const b = bridge();
   b.onEvent(applyEvent);
+  b.onOpenPage?.((page) => useApp.getState().setPage(page));
   b.onOpenTask?.((taskId) => useApp.setState({ page: "tasks", firstRun: false, openTask: taskId }));
   b.onConnection((connected) => {
     const was = useApp.getState().connected;

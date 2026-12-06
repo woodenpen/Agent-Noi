@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Run your own task](docs/quickstart.md)
 
-Agent-Noi is a personal assistant for desktop and Feishu. It remembers how you like to work, can delegate a goal to several agents, and follows up when a source you chose changes something you were counting on.
+Agent-Noi is a personal assistant that runs on your computer. Chat in the desktop app, or connect Feishu to receive messages and approvals on your phone. It remembers how you like to work, can delegate a goal to several agents, and follows up when a source you chose changes something you were counting on.
 
 ## Quick start
 
@@ -12,12 +12,14 @@ Install Git and Node.js 22.18 or later. If you need pnpm, run `npm install --glo
 git clone https://github.com/woodenpen/Agent-Noi.git
 cd Agent-Noi
 pnpm install --frozen-lockfile
-pnpm noi:demo
+pnpm noi:desktop
 ```
 
-After installation the demo runs offline. It uses preset plans and text replies. Look for the Tuesday invitation, then `Total: 70` from a Markdown report that a worker wrote in a temporary folder. To see a change of plan, run `pnpm noi:follow-demo`. The organizer moves a review to Wednesday. When the owner confirms and resumes, the schedule runs again and the exhibit label is reused.
+Choose a supervisor model and open **对话** (Chat). For a local model, select **自定义服务** (Custom service) and enter its endpoint and model ID. To chat from your phone, pair a bot under **设置 → 飞书 · 可选** (Settings → Feishu).
 
-To give Noi **your own request**, connect a local model in the terminal or open the desktop app and pair Feishu/Lark. [First task, model setup and file delivery](docs/quickstart.md)
+Run `pnpm noi:demo` for an offline example with a preset plan and text replies. Look for the Tuesday invitation, then `Total: 70` from a Markdown report that a worker wrote in a temporary folder. To see a change of plan, run `pnpm noi:follow-demo`. The organizer moves a review to Wednesday. When the owner confirms and resumes, the schedule runs again and the exhibit label is reused.
+
+You can also give Noi your own request from the terminal. [First task, model setup and file delivery](docs/quickstart.md)
 
 ## What you can ask
 

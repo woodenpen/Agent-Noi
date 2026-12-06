@@ -140,6 +140,7 @@ export interface Bridge {
    */
   docs?: DocsBridge;
   /** The pet asked the main window to show a task. Returns an unsubscribe function. */
+  onOpenPage?(listener: (page: "chat" | "tasks") => void): () => void;
   onOpenTask?(listener: (taskId: string) => void): () => void;
 }
 

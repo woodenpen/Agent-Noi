@@ -175,7 +175,14 @@ import { Lark } from "./lark.ts";
 import { mailboxCheck, type ScriptRun } from "./mailbox-sources.ts";
 import { mcpServerFor } from "./mcp-socket.ts";
 import { LoginRun } from "./model-logins.ts";
-import { PET_CARDS_MAX, PET_HISTORY_MAX, PetFeed, petConversation } from "./pet.ts";
+import {
+  DESKTOP_BINDING,
+  DesktopChannel,
+  PET_CARDS_MAX,
+  PET_HISTORY_MAX,
+  PetFeed,
+  petConversation,
+} from "./pet.ts";
 import { droppedFiles } from "./pet-drop.ts";
 import type { McpClient } from "./plugin-mcp.ts";
 import { PluginStore, type RunningServer } from "./plugins.ts";
@@ -274,8 +281,7 @@ export class Host implements HostApi {
   private memoryWorker: MemoryWorker | undefined;
   /** Local vector model for memory search, made once and kept across herd restarts. */
   private embedder: LocalEmbedder | undefined;
-  private connected = false;
-  private channelError: string | undefined;
+  private readonly desktop: DesktopChannel;
   private herderReason: string | undefined;
   private herderRef: string | undefined;
   /** The running or last subscription sign-in (ADR 0068). */
@@ -346,6 +352,11 @@ export class Host implements HostApi {
       keep: (ref, view) =>
         this.herd?.store.putOwnerCard(ref, view, view.kind === "report" ? view.taskId : undefined),
     });
+    this.desktop = new DesktopChannel(
+      this.petFeed,
+      () => this.emitStatus(),
+      () => this.reconnect(),
+    );
     this.socialList = new Socials({
       home: opts.home,
       changed: () => this.socialsChanged(),
@@ -887,7 +898,7 @@ export class Host implements HostApi {
 
   setSocialWatch(platform: SocialPlatform, kind: SocialKind, on: boolean): SocialView[] {
     if (this.herd?.mailbox === undefined) {
-      throw new Error("AgentHerd is not running; connect Feishu first");
+      throw new Error("Agent-Noi host is not running");
     }
     if (kind !== "mentions") throw new Error("only comments and @ are told");
     this.setSocialMentions(platform, on, true);
@@ -902,14 +913,14 @@ export class Host implements HostApi {
 
   setWatchPaused(id: string, paused: boolean): WatchView[] {
     const herd = this.herd;
-    if (herd === undefined) throw new Error("AgentHerd is not running; connect Feishu first");
+    if (herd === undefined) throw new Error("Agent-Noi host is not running");
     pauseWatch(herd, id, paused);
     return this.watches();
   }
 
   removeWatch(id: string): WatchView[] {
     const herd = this.herd;
-    if (herd === undefined) throw new Error("AgentHerd is not running; connect Feishu first");
+    if (herd === undefined) throw new Error("Agent-Noi host is not running");
     deleteWatch(herd, id);
     return this.watches();
   }
@@ -965,7 +976,7 @@ export class Host implements HostApi {
     writeConfig(this.opts.home, { ...this.config(), models });
   }
 
-  /** Starts following tasks if a channel is bound. */
+  /** Starts the local supervisor and reconnects a previously paired chat. */
   async start(): Promise<void> {
     void this.appList.load();
     if (this.opts.mcpSocket !== undefined) void this.wecomApps.restore();
@@ -1031,7 +1042,6 @@ export class Host implements HostApi {
   private async stopHerd(): Promise<void> {
     const herd = this.herd;
     this.herd = undefined;
-    this.connected = false;
     const worker = this.memoryWorker;
     this.memoryWorker = undefined;
     await worker?.stop();
@@ -1039,7 +1049,23 @@ export class Host implements HostApi {
   }
 
   async reconnect(): Promise<HostStatus> {
-    await this.restartHerd();
+    const config = this.config();
+    if (!this.stopped && this.herd !== undefined && config.channel !== undefined) {
+      await this.desktop.connect(
+        this.opts.createChannel(config.locale ?? DEFAULT_LOCALE),
+        config.channel,
+      );
+    }
+    return this.status();
+  }
+
+  async disconnectFeishu(): Promise<HostStatus> {
+    this.cancelSetup();
+    const { channel, ...config } = this.config();
+    writeConfig(this.opts.home, config);
+    const disconnected = this.desktop.connect();
+    if (channel?.data.appId) this.opts.secrets.delete(`feishu:${channel.data.appId}`);
+    await disconnected;
     return this.status();
   }
 
@@ -1048,7 +1074,7 @@ export class Host implements HostApi {
     const config = this.config();
     this.profileList = this.buildProfiles(config);
     this.refreshHerderChoice();
-    if (config.channel === undefined || this.stopped) {
+    if (this.stopped) {
       this.emitStatus();
       return;
     }
@@ -1057,8 +1083,8 @@ export class Host implements HostApi {
     const herd = new Herd({
       home: this.opts.home,
       userHome: this.opts.userHome ?? homedir(),
-      channel: this.petFeed.wrap(this.opts.createChannel(locale)),
-      binding: config.channel,
+      channel: this.desktop,
+      binding: DESKTOP_BINDING,
       mode: config.mode ?? "assist",
       locale,
       profiles: this.herdProfiles(),
@@ -1172,18 +1198,16 @@ export class Host implements HostApi {
     });
     herd.registry.onChange(() => this.emitTasks());
     try {
-      await herd.start();
       this.herd = herd;
+      await herd.start();
       this.writeWaitingProfile();
       this.startMemoryWorker(herd);
-      this.connected = true;
-      this.channelError = undefined;
       this.log(
-        `[herd] connected; agents: ${this.profileList.map((p) => p.id).join(", ") || "none"}`,
+        `[herd] desktop ready; agents: ${this.profileList.map((p) => p.id).join(", ") || "none"}`,
       );
     } catch (error) {
-      this.channelError = (error as Error).message;
-      this.log(`[herd] could not connect: ${this.channelError}`);
+      this.herd = undefined;
+      this.log(`[herd] could not start: ${(error as Error).message}`);
       await herd.stop().catch(() => {});
     }
     this.emitStatus();
@@ -1394,8 +1418,8 @@ export class Host implements HostApi {
       channel: {
         bound: config.channel !== undefined,
         ...(config.channel?.data.appId === undefined ? {} : { appId: config.channel.data.appId }),
-        connected: this.connected,
-        ...(this.channelError === undefined ? {} : { error: this.channelError }),
+        connected: this.desktop.connected,
+        ...(this.desktop.error === undefined ? {} : { error: this.desktop.error }),
       },
       herder: {
         on: this.herderRef !== undefined,
@@ -1648,7 +1672,7 @@ export class Host implements HostApi {
 
   private ownMemory() {
     const memory = this.herd?.store.memory;
-    if (memory === undefined) throw new Error("AgentHerd is not running; connect Feishu first");
+    if (memory === undefined) throw new Error("Agent-Noi host is not running");
     return memory;
   }
 
@@ -1979,8 +2003,13 @@ export class Host implements HostApi {
         if (run !== this.setupRun) return;
         writeConfig(this.opts.home, { ...this.config(), channel: binding });
         this.log(`[setup] bound to ${binding.data.appId ?? binding.channelId}`);
-        this.setSetup({ phase: "connected" });
-        await this.restartHerd();
+        await this.reconnect();
+        if (run !== this.setupRun) return;
+        this.setSetup(
+          this.desktop.error === undefined
+            ? { phase: "connected" }
+            : { phase: "failed", error: this.desktop.error },
+        );
       })
       .catch((error: Error) => {
         if (run !== this.setupRun) return;

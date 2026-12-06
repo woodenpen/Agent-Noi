@@ -2,7 +2,7 @@
 
 import { MessageSquare, QrCode, TriangleAlert } from "lucide-react";
 import { useState } from "react";
-import { useApp } from "../store";
+import { call, useApp } from "../store";
 import { FeishuSetup } from "./FeishuSetup";
 import { canReconnect, channelErrorLabel } from "./labels";
 import { Modal } from "./Modal";
@@ -15,7 +15,7 @@ export function FeishuSection() {
   if (channel === undefined) return null;
   const error = channel.error !== undefined && channel.error !== "" ? channel.error : undefined;
   return (
-    <Section title="飞书">
+    <Section title="飞书 · 可选">
       <Group>
         <Row
           icon={
@@ -23,13 +23,13 @@ export function FeishuSection() {
               <MessageSquare size={15} strokeWidth={1.75} />
             </IconTile>
           }
-          title={channel.bound ? "已绑定" : "未绑定"}
+          title={channel.bound ? "已绑定飞书机器人" : "在飞书接收消息"}
           description={
             channel.bound
               ? channel.appId !== undefined
                 ? `应用 ${channel.appId}`
                 : "飞书机器人已就绪"
-              : "用飞书扫一次码，任务进度和审批请求会发到飞书"
+              : "扫码后可在手机上对话和审批。任务仍在运行 Agent-Noi 的机器上执行。"
           }
           trailing={
             <Button
@@ -73,11 +73,22 @@ export function FeishuSection() {
             }
           />
         )}
+        {channel.bound && (
+          <Row
+            title="解除本机绑定"
+            description="后续消息只送到桌面，正在执行的任务继续。"
+            trailing={
+              <Button variant="secondary" onClick={() => void call((h) => h.disconnectFeishu())}>
+                解除绑定
+              </Button>
+            }
+          />
+        )}
       </Group>
       {binding && (
         <Modal
           title={channel.bound ? "重新绑定飞书" : "绑定飞书"}
-          description="用飞书扫码，AgentHerd 会建一个新的机器人并换用它。"
+          description="用飞书扫码，将机器人连接到这台电脑。"
           onClose={() => setBinding(false)}
         >
           <FeishuSetup autoStart />

@@ -2,7 +2,7 @@
 // (docs/spec/02-architecture.md §2). The host runs in a utility process, or is already running
 // (`agentherd start`); main talks to it only over the local API socket.
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type {
@@ -26,9 +26,18 @@ import { Notifier } from "./notifier.ts";
 import { PetWindow } from "./pet-window.ts";
 import { Shortcuts } from "./shortcuts.ts";
 
-app.setName("AgentHerd");
-app.setAppUserModelId("com.agentherd.desktop");
-app.setAboutPanelOptions({ applicationName: "AgentHerd", copyright: "MIT License" });
+// Preserve an existing renderer profile (theme, first-run choice and pet position) on upgrade.
+const previousUserData = join(app.getPath("appData"), "AgentHerd");
+app.setName("Agent-Noi");
+if (
+  !app.commandLine.hasSwitch("user-data-dir") &&
+  !existsSync(app.getPath("userData")) &&
+  existsSync(previousUserData)
+) {
+  app.setPath("userData", previousUserData);
+}
+app.setAppUserModelId("io.github.woodenpen.agentnoi");
+app.setAboutPanelOptions({ applicationName: "Agent-Noi", copyright: "MIT License" });
 
 const APP_ICON = join(import.meta.dirname, "../../resources/icon.png");
 /** Black on clear, so macOS tints it for a light or dark menu bar (ADR 0079). */
@@ -159,7 +168,7 @@ ipcMain.handle("host:call", async (_event, method: HostMethod, params: unknown[]
   if (!HOST_METHODS.includes(method)) throw new Error(`unknown method "${String(method)}"`);
   // The renderer may call before the host is up; give it a moment instead of failing.
   for (let i = 0; i < 50 && client === undefined; i++) await new Promise((r) => setTimeout(r, 200));
-  if (client === undefined) throw new Error("AgentHerd 服务未连接");
+  if (client === undefined) throw new Error("本机助手尚未连接");
   const fn = client.host[method] as (...args: unknown[]) => Promise<unknown>;
   return fn(...(Array.isArray(params) ? params : []));
 });
@@ -231,11 +240,14 @@ function showWindow(): void {
 }
 
 /** Shows the main window; with a task, opens it there (asked by the pet, ADR 0072). */
-function openApp(taskId?: string): void {
+function openApp(taskId?: string, page?: "chat" | "tasks"): void {
   showWindow();
-  if (taskId === undefined || win === undefined) return;
+  if ((taskId === undefined && page === undefined) || win === undefined) return;
   const w = win;
-  const tell = () => w.webContents.send("app:open-task", taskId);
+  const tell = () =>
+    taskId !== undefined
+      ? w.webContents.send("app:open-task", taskId)
+      : w.webContents.send("app:open-page", page);
   if (w.webContents.isLoading()) w.webContents.once("did-finish-load", tell);
   else tell();
 }
@@ -249,19 +261,19 @@ function showPet(tab: NoticeTab, toggle = false): boolean {
 /** A click on a notification: the pet at the page it is about, else the app. */
 function showNotice(notice: Notice): void {
   if (showPet(notice.tab)) return;
-  openApp(notice.taskId);
+  openApp(notice.taskId, notice.tab === "tasks" ? "tasks" : "chat");
 }
 
 /** The talk shortcut toggles the pet's conversation, or opens the app while the pet is off. */
 function onTalkKey(): void {
-  if (!showPet("chat", true)) openApp();
+  if (!showPet("chat", true)) openApp(undefined, "chat");
 }
 
 /** The approve shortcut: picks the oldest approval, allows it on a second press (ADR 0080). */
 function onApproveKey(): void {
   const settings = petSettings;
   if (settings?.on !== true || pet === undefined) {
-    openApp();
+    openApp(undefined, "chat");
     return;
   }
   const press = approveKey.press(petView, Date.now());
@@ -269,7 +281,7 @@ function onApproveKey(): void {
     const { approval } = press;
     const c = client;
     if (c === undefined) {
-      tellArm({ kind: "failed", message: "AgentHerd 服务未连接" });
+      tellArm({ kind: "failed", message: "本机助手尚未连接" });
       return;
     }
     void c.host
@@ -333,7 +345,7 @@ function createWindow(): void {
     height: 720,
     minWidth: 860,
     minHeight: 560,
-    title: "AgentHerd",
+    title: "Agent-Noi",
     icon: APP_ICON,
     show: process.env.AGENTHERD_CAPTURE === undefined,
     // The sidebar is translucent on macOS; the renderer keeps the page card opaque.
@@ -431,6 +443,7 @@ app.whenReady().then(() => {
       ? {}
       : { devUrl: process.env.ELECTRON_RENDERER_URL }),
     openApp: openApp,
+    isMainWindow: fromMain,
   });
   createWindow();
   createMenuBar();

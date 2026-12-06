@@ -2,10 +2,7 @@
 
 Applied ADRs: [0005](../adr/0005-channel-abstraction-feishu-first.md), [0019](../adr/0019-relay-verbatim-board-and-reports.md).
 
-A **channel** is the chat app through which AgentHerd reaches the owner. The core does not
-know which chat app is in use. v1 ships one channel: **Feishu** (the same code serves Lark,
-the international brand). Later channels: Slack, Telegram, Discord, DingTalk, WeCom, a
-plain push service (Bark/ntfy).
+Agent-Noi starts the supervisor on the local host. The main window and floating pet share its owner conversation. Feishu (including Lark) is an optional paired transport. Only the verified remote owner can submit remote input. Desktop input retains local provenance. Pairing, unlinking and reconnecting a bot leave the supervisor and its work running. Local-only deliveries stay on the desktop when a bot is paired later. [Desktop owner channel](../adr/0118-desktop-owner-channel.md)
 
 ## 1. Channel interface
 

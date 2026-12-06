@@ -1,82 +1,14 @@
 // The bodies of the first-run steps. `FirstRun.tsx` owns the order, the titles and the buttons.
 
 import { type ModelTest, type PetFigure, PROFILE_VALUE_MAX } from "@agentherd/host/api";
-import {
-  Boxes,
-  Check,
-  CircleAlert,
-  CircleCheck,
-  Loader2,
-  MessageSquare,
-  Plus,
-  QrCode,
-  RotateCcw,
-  X,
-} from "lucide-react";
+import { Boxes, Check, CircleAlert, CircleCheck, Loader2, Plus } from "lucide-react";
 import { useState } from "react";
-import { type FeishuFlow, FeishuQr, Mark } from "../components/FeishuSetup";
 import { FigurePicker } from "../components/FigurePicker";
 import { Badge, Button, Group, IconTile, Row } from "../components/ui";
 import { applyModels, call, type ModelRef, useApp } from "../store";
 
 /** The column every step body sits in. */
 export const BODY = "w-full max-w-[440px]";
-
-export function FeishuBody({ flow }: { flow: FeishuFlow }) {
-  const { setup, channel, phase, busy, running, bound, start, cancel } = flow;
-  if (bound) {
-    return (
-      <Group className={BODY}>
-        <Row
-          icon={
-            <IconTile tone="green">
-              <Check size={15} strokeWidth={2.25} />
-            </IconTile>
-          }
-          title="已绑定"
-          description={channel?.appId !== undefined ? `应用 ${channel.appId}` : "飞书机器人已就绪"}
-          trailing={
-            <Button variant="ghost" size="sm" onClick={start} disabled={busy}>
-              <RotateCcw size={12} /> 重新绑定
-            </Button>
-          }
-        />
-      </Group>
-    );
-  }
-  if (running || busy) {
-    return (
-      <div className="flex flex-col items-center gap-2">
-        <FeishuQr flow={flow} />
-        <Button variant="ghost" size="sm" onClick={cancel}>
-          取消
-        </Button>
-      </div>
-    );
-  }
-  return (
-    <div className="flex flex-col items-center gap-4">
-      <div className="flex h-48 w-48 items-center justify-center rounded-lg border border-line bg-surface">
-        {phase === "failed" ? (
-          <Mark className="bg-danger-soft text-danger-text">
-            <X size={22} />
-          </Mark>
-        ) : (
-          <QrCode size={40} strokeWidth={1.25} className="text-ink-dim" />
-        )}
-      </div>
-      {phase === "failed" && (
-        <p className="selectable max-w-[360px] text-center text-danger-text text-sm">
-          绑定失败{setup?.error !== undefined ? `：${setup.error}` : ""}
-        </p>
-      )}
-      <Button onClick={start}>
-        {phase === "failed" ? <RotateCcw size={13} /> : <QrCode size={13} />}
-        {phase === "failed" ? "重新获取二维码" : "获取二维码"}
-      </Button>
-    </div>
-  );
-}
 
 /** The services already added, and a row to add one more. */
 export function ServiceListBody({ onAdd }: { onAdd: () => void }) {
@@ -215,7 +147,7 @@ function TestLine({
     return (
       <div className="flex min-h-9 items-center gap-2 px-1 text-ink-muted text-md">
         {current === undefined ? (
-          "选一个模型，AgentHerd 会先发一句话试试它。"
+          "选一个模型，Noi 会先发一句话试试它。"
         ) : (
           <>
             <span className="flex-1">已选 {current.model}</span>
@@ -252,7 +184,6 @@ function TestLine({
 
 /** What the owner set up, and what is left for later. */
 export function DoneBody() {
-  const channel = useApp((s) => s.status?.channel);
   const services = useApp((s) => s.models?.services ?? []);
   const herder = useApp((s) => s.models?.roles.herder);
   const row = (ok: boolean) => (
@@ -262,16 +193,6 @@ export function DoneBody() {
   );
   return (
     <Group className={BODY}>
-      <Row
-        icon={row(channel?.bound === true)}
-        title="飞书"
-        description={
-          channel?.bound === true
-            ? `已绑定${channel.appId !== undefined ? ` · ${channel.appId}` : ""}`
-            : "还没绑定，之后在「设置」里绑定"
-        }
-        trailing={<MessageSquare size={15} strokeWidth={1.75} className="text-ink-dim" />}
-      />
       <Row
         icon={row(services.length > 0)}
         title="模型服务"

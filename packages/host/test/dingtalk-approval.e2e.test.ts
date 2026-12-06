@@ -9,7 +9,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { DingTalkAccount } from "../src/dingtalk-account.ts";
 import type { DingTalkCliPort } from "../src/dingtalk-cli.ts";
 import { dingtalkTools } from "../src/dingtalk-tools.ts";
-import { PetFeed } from "../src/pet.ts";
+import { DesktopChannel, PetFeed } from "../src/pet.ts";
 
 const BIN = fileURLToPath(new URL("../../mock-agent/bin/mock-agent.ts", import.meta.url));
 const writes = {
@@ -76,11 +76,13 @@ async function setup() {
   const channel = new FakeChannel();
   const pet = new PetFeed({ changed: () => {} });
   const tokens: string[] = [];
+  const desktop = new DesktopChannel(pet, () => {});
+  const binding = { channelId: channel.id, ownerId: "owner", data: {} };
   const herd = new Herd({
     home,
     userHome: home,
-    channel: pet.wrap(channel),
-    binding: { channelId: channel.id, ownerId: "owner", data: {} },
+    channel: desktop,
+    binding,
     mode: "auto",
     locale: "en",
     store: Store.open(":memory:"),
@@ -112,6 +114,7 @@ async function setup() {
     rmSync(home, { recursive: true, force: true });
   });
   await herd.start();
+  await desktop.connect(channel, binding);
   let id = 0;
   const startTask = async () => {
     const { turn } = await herd.startTask("mock", home, "DingTalk office operation");

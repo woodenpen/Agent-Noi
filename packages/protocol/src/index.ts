@@ -363,7 +363,8 @@ export interface Channel {
   setup(ui: SetupUI): Promise<ChannelBinding>;
   start(binding: ChannelBinding, sink: InboundSink): Promise<void>;
   stop(): Promise<void>;
-  send(view: View): Promise<MessageRef>;
+  /** A paired-owner delivery requires a receipt from the verified external chat. */
+  send(view: View, delivery?: "paired-owner"): Promise<MessageRef>;
   /** In place, no new notification. */
   update(ref: MessageRef, view: View): Promise<void>;
   pin(ref: MessageRef): Promise<void>;

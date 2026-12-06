@@ -171,6 +171,17 @@ function ItemCard(props: { view: Item; open: boolean; at: string; actions: Actio
 export function CardView(props: { card: PetCard; actions: Actions }) {
   const { card, actions } = props;
   const view = card.view;
+  if (view.kind === "text" && view.target === undefined) {
+    return card.owner ? (
+      <div className="pet-me" title={clockOf(card.at)}>
+        {view.text}
+      </div>
+    ) : (
+      <div className="pet-reply" title={clockOf(card.at)}>
+        <ReplyBody text={view.text} openFile={actions.openFile} />
+      </div>
+    );
+  }
   switch (view.kind) {
     case "report": {
       const { icon, tone } = reportHead(view);

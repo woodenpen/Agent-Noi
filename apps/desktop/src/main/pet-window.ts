@@ -97,6 +97,7 @@ export interface PetWindowOptions {
   devUrl?: string;
   /** Brings up the main window, at a task when one is named. */
   openApp: (taskId?: string) => void;
+  isMainWindow: (e: { sender: Electron.WebContents }) => boolean;
 }
 
 export class PetWindow {
@@ -301,7 +302,7 @@ export class PetWindow {
     });
     // A file a message names: documents open in their app, anything else is shown in Finder.
     ipcMain.on("pet:open-file", (e, path: unknown) => {
-      if (this.own(e) === undefined) return;
+      if (this.own(e) === undefined && !this.opts.isMainWindow(e)) return;
       const file = fileToOpen(path, isFile);
       if (file === undefined) return;
       if (file.how === "open") void shell.openPath(file.path);
@@ -309,7 +310,7 @@ export class PetWindow {
     });
     // A picture the Herder shows (ADR 0075): its bytes as a data URL, or undefined.
     ipcMain.handle("pet:read-image", (e, path: unknown) => {
-      if (this.own(e) === undefined) return undefined;
+      if (this.own(e) === undefined && !this.opts.isMainWindow(e)) return undefined;
       try {
         return pictureToShow(path, DISK);
       } catch {
@@ -705,7 +706,7 @@ export class PetWindow {
       // On macOS the first click on a window of an app in the background only brings the app
       // forward; the pet should open, take the cursor or press 同意 on that first click.
       acceptFirstMouse: true,
-      title: "AgentHerd",
+      title: "Agent-Noi",
       webPreferences: {
         preload: this.opts.preload,
         contextIsolation: true,

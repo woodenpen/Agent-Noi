@@ -48,8 +48,8 @@ export function SidebarStatus() {
   }
 
   // Connected is the normal state; the sidebar stays quiet about it.
-  if (channel?.connected) return null;
-  const tone = retry ? "red" : channel?.bound ? "amber" : "gray";
+  if (!channel?.bound || channel.connected) return null;
+  const tone = retry ? "red" : "amber";
   return (
     <div ref={root} className="relative mt-auto px-2.5 py-3">
       {showPopover && (

@@ -6,7 +6,7 @@ import { FakeChannel } from "@agentherd/channel-fake";
 import { type AppToolInfo, FakeClock, Herd, Store } from "@agentherd/core";
 import type { ItemView } from "@agentherd/protocol";
 import { afterEach, describe, expect, it } from "vitest";
-import { PetFeed } from "../src/pet.ts";
+import { DesktopChannel, PetFeed } from "../src/pet.ts";
 
 const BIN = fileURLToPath(new URL("../../mock-agent/bin/mock-agent.ts", import.meta.url));
 const WECOM = "WECOM_TODO_CREATE";
@@ -29,11 +29,13 @@ async function setup() {
   const pet = new PetFeed({ changed: () => {} });
   const tokens: string[] = [];
   const ran: string[] = [];
+  const desktop = new DesktopChannel(pet, () => {});
+  const binding = { channelId: channel.id, ownerId: "owner", data: {} };
   const herd = new Herd({
     home,
     userHome: home,
-    channel: pet.wrap(channel),
-    binding: { channelId: channel.id, ownerId: "owner", data: {} },
+    channel: desktop,
+    binding,
     mode: "assist",
     locale: "en",
     profiles: [
@@ -75,6 +77,7 @@ async function setup() {
     rmSync(home, { recursive: true, force: true });
   });
   await herd.start();
+  await desktop.connect(channel, binding);
 
   async function call(name: string) {
     const { turn } = await herd.startTask("mock", home, name);

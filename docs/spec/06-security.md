@@ -7,7 +7,7 @@ a mistake with the user's shell. This spec lists the rules that keep that power 
 
 | Boundary | Rule |
 | --- | --- |
-| Chat app → core | Only the owner's id is accepted. Every inbound action names an existing open item; anything else is dropped. |
+| Chat app → core | The paired transport checks the configured account before handing an event to the local owner inbox. Desktop input keeps local provenance. Operations that require a paired owner's confirmation request an external delivery receipt. Every inbound action names an existing open item; anything else is dropped. |
 | Desktop / CLI → core | Unix socket with mode `600` in a directory with mode `700`, or named pipe `\\.\pipe\agentherd-<id>` on Windows. No TCP listener. |
 | Agent → core (MCP) | The `agentherd` relay reaches `<home>/run/mcp.sock` (mode `600`; Windows: a named pipe) and must send its task's 32-byte token first; tokens die with the task. No TCP listener ([09-agent-tools.md](09-agent-tools.md)). |
 | Core → agent configs | Exporters write only their own block, after a backup; a rule is never widened. |

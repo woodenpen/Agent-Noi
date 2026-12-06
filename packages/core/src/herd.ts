@@ -11,6 +11,7 @@ import { approveAppCalls, blockDeniedOfficePreflight } from "./app-calls.ts";
 import { Board } from "./board.ts";
 import { type Clock, systemClock } from "./clock.ts";
 import { GitHubWatch } from "./github-watch.ts";
+import { bindGoalSource, GOAL_TARGET } from "./goal-followups.ts";
 import {
   allTasks,
   type Following,
@@ -54,6 +55,7 @@ import { type CoreTexts, coreTexts } from "./texts.ts";
 import { WaitWatch } from "./waiting.ts";
 import { Watchdog } from "./watchdog.ts";
 import { createWorkPlan } from "./work-plan.ts";
+import { reviseWork } from "./work-revision.ts";
 import { Workspaces } from "./workspace.ts";
 
 export type {
@@ -165,6 +167,8 @@ export class Herd {
       // A 「重试」 card is kept with the owner's cards when it goes out, so it can be closed later.
       outbox: new Outbox(opts.channel, this.store, this.clock, (view, ref) => {
         if (isHerderAlert(view)) this.store.putOwnerCard(`${ref.channelId}:${ref.id}`, view);
+        if (view.kind === "ask" && view.askId.startsWith(GOAL_TARGET))
+          this.store.goalWatches.recordRef(Number(view.askId.slice(GOAL_TARGET.length)), ref);
       }),
       workspaces: new Workspaces(opts.home),
       sources: new SourceHealth(() => this.ctx, opts.sourceDownMinutes),
@@ -273,6 +277,9 @@ export class Herd {
         })),
       tasks: () => this.tasks(),
       planWork: (definition) => createWorkPlan(this.store, definition).id,
+      reviseWork: (id, key, text) =>
+        describeWork(reviseWork(this.store, id, key, { text }), this.opts.locale ?? DEFAULT_LOCALE),
+      followWork: (id, source, on) => bindGoalSource(this.store, id, source, on).name,
       readWork: (id, key) => {
         const locale = this.opts.locale ?? DEFAULT_LOCALE;
         if (!id) return listWork(this.store, locale);
@@ -280,15 +287,23 @@ export class Herd {
         if (!r) throw new Error("Unknown team.");
         return describeWork(r, locale, key);
       },
-      launchWork: (id, dir, profile) => {
+      launchWork: (id, dir, profile, assignments) => {
         const plan = this.store.workTeams.get(id);
         if (!plan) throw new Error("Unknown team.");
-        if (!dir && plan.steps.some((s) => s.mode === "project" && s.state !== "done"))
+        if (
+          !dir &&
+          !plan.settings?.dir &&
+          plan.steps.some((s) => s.mode === "project" && s.state !== "done")
+        )
           throw new Error("Select the project folder for this task.");
         const command = [
           "run",
           id,
           ...(profile ? ["--agent", profile] : []),
+          ...Object.entries(assignments ?? {}).flatMap(([key, name]) => [
+            "--assign",
+            `${key}=${name}`,
+          ]),
           ...(dir ? ["--dir", dir] : []),
         ].join(" ");
         void this.owner.runTeam(command).catch(() => {});
@@ -458,6 +473,7 @@ export class Herd {
     // A 「重试」 card from the last run waits on nothing: what it held is taken up again below.
     void this.closeHerderAlerts("stale");
     // What the last run could not send goes out now.
+    this.mailbox?.goalFollowups.prune();
     this.ctx.outbox.start();
     this.github?.start();
     this.mailbox?.start();
@@ -702,6 +718,7 @@ export class Herd {
 
   async stop(): Promise<void> {
     this.runner.stopDispatch();
+    const mailboxStopped = this.mailbox?.stop();
     await this.owner.stopTeams();
     await this.herder?.stop();
     this.board.stop();
@@ -724,7 +741,7 @@ export class Herd {
     await this.ctx.inbox.stop();
     this.ctx.outbox.stop();
     this.github?.stop();
-    this.mailbox?.stop();
+    await mailboxStopped;
     this.waits.stop();
     if (this.started) await this.opts.channel.stop();
     this.store.audit("herd.stopped", {});

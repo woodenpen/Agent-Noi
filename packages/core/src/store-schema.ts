@@ -1,3 +1,4 @@
+import { GOAL_WATCH_SQL } from "./goal-watch-store.ts";
 import { MEMORY_TABLES_SQL } from "./memory-store.ts";
 import { TEAM_TABLE_SQL } from "./research-team-store.ts";
 import { runTableSql } from "./run-store.ts";
@@ -294,7 +295,9 @@ export const MAILBOX_V19_SQL = MAILBOX_V19_COLUMNS.map(
 
 export const BRIEF_VOTE_SQL =
   "ALTER TABLE mailbox_letters ADD COLUMN noi_vote INTEGER NOT NULL DEFAULT 0 CHECK(noi_vote IN (-1, 0, 1))";
-export const LATEST_SCHEMA_VERSION = 22;
+export const LIVE_LETTER_SQL =
+  "ALTER TABLE mailbox_letters ADD COLUMN noi_live INTEGER NOT NULL DEFAULT 0";
+export const LATEST_SCHEMA_VERSION = 23;
 
 export const SCHEMA_SQL = `
 CREATE TABLE sessions(
@@ -363,4 +366,6 @@ ${MAILBOX_V19_SQL}
 ${BRIEF_VOTE_SQL};
 ${TEAM_TABLE_SQL}
 ${runTableSql("noi_work_teams")}
+${LIVE_LETTER_SQL};
+${GOAL_WATCH_SQL}
 `;

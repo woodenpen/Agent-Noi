@@ -1,10 +1,12 @@
 import { statSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
 import type { Locale } from "@agentherd/protocol";
+import { bindGoalSource } from "./goal-followups.ts";
 import { researchTeamCommand } from "./research-team-command.ts";
 import type { Store } from "./store.ts";
 import type { TeamModel } from "./team-model.ts";
 import { proposeWork, type WorkRun, workStatus } from "./work-plan.ts";
+import { affectedSteps, reviseWork } from "./work-revision.ts";
 import { recordOwnerDelivery, runWork, type WorkLaunch, type WorkRuntime } from "./work-team.ts";
 
 export interface PersonalTeamOptions {
@@ -16,9 +18,9 @@ export interface PersonalTeamOptions {
   signal?: AbortSignal;
 }
 const helpEn =
-  "Use /team plan GOAL to propose a team, /team do GOAL to plan and run, /team run ID [--width N] [--agent PROFILE] [--dir ABSOLUTE FOLDER], /team list, /team show ID, /team resume ID, /team retry ID STEP or /team forget ID. /team research is the optional reading workflow.";
+  "Use /team plan GOAL or /team do GOAL; /team run ID [--width N] [--agent PROFILE] [--assign STEP=PROFILE] [--dir FOLDER]. /team revise ID STEP CHANGE revises one branch. /team sources, /team follow ID SOURCE, /team unfollow ID SOURCE and /team watches ID manage goal follow-ups. Use list, show, resume, retry or forget to manage a team.";
 const helpZh =
-  "用 /team plan 目标 看分工，/team do 目标 直接规划并执行，/team run 任务ID [--width 并发数] [--agent 工作代理] [--dir 项目绝对路径] 启动。/team list、show、resume、retry 任务ID 步骤、forget 可查看、续跑、重试或删除。订阅材料比较可用 /team research。";
+  "用 /team plan 目标 看分工，/team do 目标 直接执行。/team run 任务ID 可加 --assign 步骤=工作代理，--dir 目录写在最后。/team revise 任务ID 步骤 变更 只更新相关分支。/team sources、follow 任务ID 来源、unfollow 任务ID 来源、watches 任务ID 管理目标跟进。使用 list、show、resume、retry、forget 管理进度。";
 const stateZh = {
   planned: "已规划",
   running: "进行中",
@@ -54,6 +56,13 @@ export function describeWork(run: WorkRun, locale: Locale, key?: string): string
     );
     if (s.needs.length) rows.push(`${zh ? "依赖" : "Needs"} · ${s.needs.join(", ")}`);
     if (s.child) rows.push(`ACP · ${s.child}`);
+    const assigned = run.settings?.assignments;
+    if (assigned && Object.hasOwn(assigned, s.key))
+      rows.push(`${zh ? "工作代理" : "Worker"} · ${assigned[s.key]}`);
+    for (const change of s.amendments ?? [])
+      rows.push(
+        `${zh ? "变更" : "Change"}${change.letter ? ` [#${change.letter}]` : ""} · ${change.text}`,
+      );
     for (const receipt of s.receipts ?? [])
       rows.push(`${zh ? "已核实文件" : "Verified file"} · ${receipt.path} (${receipt.bytes} B)`);
     if (s.completedByOwner)
@@ -81,10 +90,15 @@ function optionsFrom(raw: string): WorkLaunch {
   const opts: WorkLaunch = {};
   let tail = raw.trim();
   while (tail) {
-    const m = /^--(width|agent)\s+(\S+)(?:\s+|$)/.exec(tail);
+    const m = /^--(width|agent|assign)\s+(\S+)(?:\s+|$)/.exec(tail);
     if (m) {
       if (m[1] === "width") opts.width = Number(m[2]);
-      else opts.profile = m[2] ?? "";
+      else if (m[1] === "assign") {
+        const pair = /^([a-z][a-z0-9_-]{0,31})=([a-z0-9][\w.-]*)$/i.exec(m[2] ?? "");
+        if (!pair?.[1] || !pair[2] || Object.hasOwn(opts.assignments ?? {}, pair[1]))
+          throw new Error("Use --assign STEP=PROFILE once per tool step.");
+        opts.assignments = { ...opts.assignments, [pair[1]]: pair[2] };
+      } else opts.profile = m[2] ?? "";
       tail = tail.slice(m[0].length);
       continue;
     }
@@ -125,6 +139,41 @@ export async function personalTeamCommand(
     return researchTeamCommand(store, op === "research" ? rest : raw, locale, opts);
   try {
     if (op === "help") return { ok: true, text: help };
+    if (op === "sources" && !rest) {
+      const rows = store.mailbox
+        .sources()
+        .filter((s) => !s.paused && s.kind !== "timer" && s.act === "sort");
+      return {
+        ok: true,
+        text:
+          rows.map((s) => `${s.id} · ${s.name}`).join("\n") ||
+          (en ? "No active sources." : "暂无可跟进的来源。"),
+      };
+    }
+    if (op === "follow" || op === "unfollow") {
+      const source = bindGoalSource(store, id, args, op === "follow");
+      return {
+        ok: true,
+        text: `${en ? (op === "follow" ? "Watching for changes to this goal" : "Follow-ups muted") : op === "follow" ? "已开始关注可能影响此目标的新变化" : "已停用此来源对此目标的跟进"} · ${source.name}`,
+      };
+    }
+    if (op === "watches") {
+      if (!store.workTeams.get(id)) throw new Error("Unknown team.");
+      const rows = store.goalWatches
+        .watches(id)
+        .map(
+          (w) => `${w.name} · ${w.muted ? (en ? "muted" : "静音") : en ? "following" : "跟进中"}`,
+        );
+      rows.push(
+        ...store.goalWatches
+          .history(id)
+          .map((o) => `[#${o.letter}] ${o.step} · ${o.state} · ${o.why}`),
+      );
+      return {
+        ok: true,
+        text: rows.join("\n") || (en ? "No goal follow-ups." : "此目标暂无跟进记录。"),
+      };
+    }
     if (op === "list" && !rest) {
       const legacy = store.researchTeams.recent();
       return {
@@ -177,6 +226,16 @@ export async function personalTeamCommand(
         },
       );
       return { ok: workStatus(done) === "delivered", text: describeWork(done, locale) };
+    }
+    if (op === "revise") {
+      const parts = /^(\S+)\s+([\s\S]+)$/.exec(args);
+      if (!parts?.[1] || !parts[2]) throw new Error("/team revise ID STEP change");
+      const changed = reviseWork(store, id, parts[1], { text: parts[2] });
+      const keys = [...affectedSteps(changed, parts[1])].join(", ");
+      return {
+        ok: true,
+        text: `${en ? "Updated branch" : "已调整分支"} · ${keys}\n/team resume ${id}`,
+      };
     }
     if (!["run", "resume", "retry", "resolve", "show", "forget"].includes(op) || !id)
       throw new Error(help);

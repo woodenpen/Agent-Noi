@@ -119,3 +119,4 @@ Format and rules: [ADR 0001](0001-record-architecture-decisions.md).
 | [0113](0113-personal-research-brief.md) | Agent-Noi ranks subscription evidence locally, remembers reversible feedback, and hands a citation to a worker only on an owner command | Accepted in Agent-Noi |
 | [0114](0114-cited-research-teams.md) | An owner can compare cited subscription sources with isolated readers, a bounded scheduler, an editor and a reviewer sharing durable evidence cards | Accepted in Agent-Noi |
 | [0115](0115-general-personal-task-teams.md) | The owner's goal drives a general task graph with real ACP work, scoped handoffs, observable file deliveries and recoverable state | Accepted in Agent-Noi |
+| [0116](0116-team-revisions-and-goal-follow-ups.md) | Follow selected sources for an unfinished goal, show grounded owner questions, route workers per step and revise only affected branches | Accepted in Agent-Noi |

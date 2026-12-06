@@ -768,3 +768,9 @@ model. Scratch and project nodes start real ACP tasks through the normal task ru
 The coordinator dispatches ready nodes by downstream path length and saves each
 result. A declared output file must exist inside the selected project before the
 dependent steps receive its receipt. See [ADR 0115](../adr/0115-general-personal-task-teams.md).
+
+### Goal follow-ups and changes to a team
+
+The owner can bind an active source to one unfinished goal, see the bindings, mute a source or change a step directly. The supervisor can use `team_follow` and `team_revise` on a fresh owner turn. A new notice may lead to a quoted question. The owner chooses whether to revise, skip or mute. An unanswered suggestion expires. Accepting changes updates the plan and leaves launching the revised steps to the owner. A revision preserves independent deliveries and requires inspection before repeating an external action.
+
+A team launch may assign different installed workers to individual tool steps. On a conversational turn these must be named by the owner. Assignments survive restart. [ADR 0116](../adr/0116-team-revisions-and-goal-follow-ups.md)

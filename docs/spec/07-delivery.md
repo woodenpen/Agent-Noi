@@ -176,3 +176,9 @@ supports independent outputs, a join, text-only requests and explicit reconcilia
 [CLI-to-host test](../../packages/cli/test/work-team.test.ts),
 [Herder tool boundaries](../../packages/herder/test/work-team.test.ts) and
 [scheduler tests](../../packages/core/test/work-team.test.ts) cover these behaviors.
+
+### E2E-NOI-GOAL — Follow an unfinished goal when the world changes
+
+A calendar update moves a review from Friday to Wednesday. An independent description is already written. Only a live notice from a followed source can initiate an assessment. The owner sees the original constraint, an excerpt from the notice, the affected step and its consumer. A stranger's tap does nothing. The owner accepts, resumes the run and receives a briefing with the updated date and the original description. A repeated tap, an expired card, an old plan version or a forgotten goal cannot change the plan. A muted source stays quiet across a restart.
+
+A team with two named tool workers keeps their distinct assignments. A revised external step retains its child for explicit reconciliation. The CLI-to-host path verifies a real file written by the step's assigned ACP process. [Goal and branch tests](../../packages/core/test/goal-team.test.ts) · [Native tools](../../packages/herder/test/work-team.test.ts) · [CLI and file test](../../packages/cli/test/work-team.test.ts)

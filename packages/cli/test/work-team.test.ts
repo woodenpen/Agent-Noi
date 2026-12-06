@@ -73,7 +73,10 @@ it("imports a general plan, forwards project work to the local host and verifies
     const id = store.workTeams.recent()[0]?.id as string;
     await channel.say(`/team run ${id} --agent fixture --dir ${project}`, "visitor");
     expect(store.workTeams.get(id)?.steps[0]?.attempts).toBe(0);
-    expect(await main(["team", "run", id, "--agent", "fixture", "--dir", project], output)).toBe(0);
+    expect(
+      await main(["team", "run", id, "--assign", "sum=fixture", "--dir", project], output),
+    ).toBe(0);
+    expect(store.workTeams.get(id)?.settings?.assignments).toEqual({ sum: "fixture" });
     const result = store.workTeams.get(id)?.steps[0];
     expect(result?.child).toBeTruthy();
     expect(result?.receipts?.[0]?.path).toBe("expenses.md");

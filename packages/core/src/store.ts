@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import type { Decision, Item, MessageRef, Rule, View } from "@agentherd/protocol";
 import { redact } from "@agentherd/rules";
 import { headTail } from "./cut-text.ts";
+import { GOAL_WATCH_SQL, GoalWatchStore } from "./goal-watch-store.ts";
 import type {
   HerderEventRecord,
   HerderFoldRecord,
@@ -37,6 +38,7 @@ import {
   INTAKE_WATCHES_TABLE_SQL,
   LATEST_SCHEMA_VERSION,
   LEGACY_HERDER_STATE_KEY,
+  LIVE_LETTER_SQL,
   MAIL_WATCHES_TABLE_SQL,
   MAILBOX_TABLES_SQL,
   MAILBOX_V19_COLUMNS,
@@ -89,6 +91,7 @@ export class Store {
   readonly mailbox: MailboxStore;
   readonly researchTeams: ResearchTeamStore;
   readonly workTeams: RunStore<WorkRun>;
+  readonly goalWatches: GoalWatchStore;
 
   private readonly stmtUpsertSession: StatementSync;
   private readonly stmtGetSession: StatementSync;
@@ -135,6 +138,7 @@ export class Store {
     this.mailbox = new MailboxStore(this.db);
     this.researchTeams = new ResearchTeamStore(this.db);
     this.workTeams = new RunStore(this.db, "noi_work_teams");
+    this.goalWatches = new GoalWatchStore(this.db);
     this.stmtUpsertSession = this.db.prepare(
       "INSERT OR REPLACE INTO sessions(id, profile_id, cwd, state, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
     );
@@ -795,6 +799,16 @@ export class Store {
       if (version < 22) {
         this.db.exec(runTableSql("noi_work_teams"));
         this.db.prepare("UPDATE schema_version SET version = ?").run(22);
+      }
+      if (version < 23) {
+        if (
+          !this.db
+            .prepare("SELECT name FROM pragma_table_info('mailbox_letters') WHERE name='noi_live'")
+            .get()
+        )
+          this.db.exec(LIVE_LETTER_SQL);
+        this.db.exec(GOAL_WATCH_SQL);
+        this.db.prepare("UPDATE schema_version SET version = ?").run(23);
       }
     }
   }

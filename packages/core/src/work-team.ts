@@ -25,6 +25,7 @@ export interface WorkRuntime {
 export interface WorkLaunch {
   width?: number;
   profile?: string;
+  assignments?: Record<string, string>;
   dir?: string;
   retry?: string;
   signal?: AbortSignal;
@@ -106,13 +107,33 @@ export async function runWork(
     )
       throw new Error("A started team keeps its original worker and project.");
     const unfinished = r.steps.filter((s) => s.state !== "done");
+    const assignments = opts.assignments ?? stable?.assignments ?? {};
+    for (const [key, name] of Object.entries(assignments)) {
+      if (
+        !r.steps.some((s) => s.key === key && s.mode !== "text") ||
+        !/^[a-z0-9][\w.-]*$/i.test(name) ||
+        name === "zcode"
+      )
+        throw new Error("Assign a normal worker to an existing tool step.");
+    }
+    if (
+      stable &&
+      opts.assignments &&
+      (Object.keys(assignments).length !== Object.keys(stable.assignments ?? {}).length ||
+        Object.entries(assignments).some(([key, name]) => stable.assignments?.[key] !== name))
+    )
+      throw new Error("A started team keeps its original step assignments.");
+    const workerFor = (step: WorkItem) =>
+      Object.hasOwn(assignments, step.key) ? assignments[step.key] : profile;
+    if (profile === "zcode") throw new Error("Select a normal worker for a team.");
     if (unfinished.some((s) => s.mode === "text") && !rt.model)
       throw new Error("Configure a Herder model for the text steps.");
     if (stable?.model && rt.model && stable.model !== rt.model.ref)
       throw new Error("Restore the originally selected text model to continue.");
     if (
-      unfinished.some((s) => s.mode !== "text") &&
-      !(profile && rt.profiles?.includes(profile) && rt.agent)
+      unfinished.some(
+        (s) => s.mode !== "text" && !(rt.agent && rt.profiles?.includes(workerFor(s) ?? "")),
+      )
     )
       throw new Error(
         "Select an installed worker in owner chat with /team run ID --agent PROFILE.",
@@ -128,6 +149,7 @@ export async function runWork(
       stable?.model ?? (unfinished.some((s) => s.mode === "text") ? rt.model?.ref : undefined);
     r.settings = {
       width,
+      ...(Object.keys(assignments).length ? { assignments } : {}),
       ...(profile ? { profile } : {}),
       ...(dir ? { dir } : {}),
       ...(modelRef ? { model: modelRef } : {}),
@@ -172,9 +194,10 @@ export async function runWork(
         save();
         const work = async () => {
           if (s.mode === "text" && rt.model) return runTextWork(rt.model, packet, signal);
-          if (!rt.agent || !profile) throw new Error("No worker available.");
+          const worker = workerFor(s);
+          if (!rt.agent || !worker) throw new Error("No worker available.");
           const output = await rt.agent(
-            profile,
+            worker,
             s.mode === "project" ? dir : undefined,
             packet,
             signal,

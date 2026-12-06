@@ -125,7 +125,14 @@ export interface HerderPlugins {
 export interface HerderHost {
   planWork?(definition: import("./work-plan.ts").WorkDefinition): string;
   readWork?(id?: string, key?: string): string;
-  launchWork?(id: string, dir?: string, profile?: string): void;
+  launchWork?(
+    id: string,
+    dir?: string,
+    profile?: string,
+    assignments?: Record<string, string>,
+  ): void;
+  reviseWork?(id: string, key: string, text: string): string;
+  followWork?(id: string, source: string, enabled: boolean): string;
   readonly locale: Locale;
   readonly texts: CoreTexts;
   readonly userHome: string;

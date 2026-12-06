@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto";
 import type { AskView, MessageRef } from "@agentherd/protocol";
 import { rankBrief } from "./brief-ranking.ts";
 import type { Timer } from "./clock.ts";
+import { GoalFollowups } from "./goal-followups.ts";
 import { type HerdContext, say } from "./herd-context.ts";
 import {
   LETTER_FATES,
@@ -229,6 +230,7 @@ function spread(text: string, n: number): number {
 }
 
 export class Mailbox {
+  readonly goalFollowups: GoalFollowups;
   private readonly ctx: HerdContext;
   private readonly opts: MailboxOptions;
   private timer: Timer | undefined;
@@ -237,6 +239,7 @@ export class Mailbox {
   private readonly busy = new Set<string>();
 
   constructor(ctx: HerdContext, opts: MailboxOptions) {
+    this.goalFollowups = new GoalFollowups(ctx);
     this.ctx = ctx;
     this.opts = opts;
   }
@@ -250,14 +253,17 @@ export class Mailbox {
   }
 
   start(): void {
+    this.goalFollowups.start();
     this.stopped = false;
     this.schedule(5_000);
   }
 
-  stop(): void {
+  async stop(): Promise<void> {
     this.stopped = true;
     this.timer?.cancel();
     this.timer = undefined;
+    await this.goalFollowups.stop();
+    await this.chain;
   }
 
   private schedule(ms = this.opts.tickMs ?? MAILBOX_TICK_MS): void {
@@ -423,6 +429,7 @@ export class Mailbox {
       count = await this.look(source);
       this.deliver();
     });
+    await this.goalFollowups.tick();
     return count;
   }
 
@@ -480,7 +487,7 @@ export class Mailbox {
       }
       this.deliver();
       this.digest();
-    });
+    }).then(() => this.goalFollowups.tick());
   }
 
   private serial(run: () => Promise<void>): Promise<void> {
@@ -496,7 +503,7 @@ export class Mailbox {
       if (source === undefined || source.paused) return;
       await this.look(source);
       this.deliver();
-    });
+    }).then(() => this.goalFollowups.tick());
   }
 
   private timerState(id: string): TimerState {
@@ -620,7 +627,7 @@ export class Mailbox {
       ];
       // The first look only remembers what is there: nothing old is delivered.
       const kept = source.started
-        ? this.store.addLetters(source.id, fresh.slice(0, LETTERS_PER_LOOK), at)
+        ? this.store.addLetters(source.id, fresh.slice(0, LETTERS_PER_LOOK), at, true)
         : [];
       this.store.ranOk(source.id, at, state, ids);
       this.ctx.store.audit("mailbox.look", {

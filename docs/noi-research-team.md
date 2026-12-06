@@ -15,7 +15,7 @@ Node 22.18+ and pnpm are required. From the repository root run `pnpm install --
 | `/team start --model --serial 1,2 Compare the evidence` | Use one slot in this run. The default is two. |
 | `/team list`, `/team show RUN_ID`, `/team resume RUN_ID`, `/team forget RUN_ID` | List the 20 most recent runs, show the evidence and step states, continue an interrupted run, or remove its saved snapshot. An active lease prevents deletion. |
 
-The CLI equivalent is `node packages/cli/bin/agentherd.ts team ...`. It prints the run ID before dispatch. For model mode configure the **Herder** model in AgentHerd first. Plan and recall also work as read-only tools on an owner's conversational turn. A feed item can supply evidence but cannot start a team. One-source `/brief-run` remains the route to an ACP worker with a working directory. [Reading brief guide](noi-reading-brief.md)
+The CLI equivalent is `node packages/cli/bin/agentherd.ts team ...`. It prints the run ID before dispatch. For model mode configure the **Herder** model in desktop settings first. Plan and recall also work as read-only tools on an owner's conversational turn. A feed item can supply evidence but cannot start a team. One-source `/brief-run` remains the route to an ACP worker with a working directory. [Reading brief guide](noi-reading-brief.md)
 
 ## Scheduling and memory
 

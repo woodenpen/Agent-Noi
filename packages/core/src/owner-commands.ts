@@ -14,6 +14,7 @@ import type {
 import { HERD_UI_TARGET, herdUiChoices, herdUiPlain } from "@agentherd/protocol/herd-ui";
 import type { Timer } from "./clock.ts";
 import { parseCommand } from "./commands.ts";
+import { GOAL_TARGET } from "./goal-followups.ts";
 import { type HerdContext, openTasks, say, steerable, type TaskOps } from "./herd-context.ts";
 import type { OwnerImage } from "./herder-port.ts";
 import { HERDER_RETRY_TARGET } from "./herder-port.ts";
@@ -93,6 +94,8 @@ export class OwnerCommands {
         return;
       }
       if (inbound.kind === "action") {
+        if (inbound.target.startsWith(GOAL_TARGET))
+          return await ctx.mailbox()?.goalFollowups.answer(inbound.target, inbound.action);
         if (this.asks.has(inbound.target))
           return await this.onAskAnswer(inbound.target, inbound.action);
         if (inbound.target === HERDER_RETRY_TARGET) return ctx.herder()?.retry?.();

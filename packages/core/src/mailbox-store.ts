@@ -295,14 +295,19 @@ export class MailboxStore {
   }
 
   /** Keeps new letters; ones the source already brought are skipped. Returns those kept. */
-  addLetters(sourceId: string, letters: readonly Letter[], at: string): StoredLetter[] {
+  addLetters(
+    sourceId: string,
+    letters: readonly Letter[],
+    at: string,
+    live = false,
+  ): StoredLetter[] {
     const insert = this.db.prepare(
-      `INSERT OR IGNORE INTO mailbox_letters(source_id, letter_id, at, title, body, link)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT OR IGNORE INTO mailbox_letters(source_id, letter_id, at, title, body, link, noi_live)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
     );
     const kept: StoredLetter[] = [];
     for (const l of letters) {
-      const r = insert.run(sourceId, l.id, at, l.title, l.body ?? "", l.link ?? null);
+      const r = insert.run(sourceId, l.id, at, l.title, l.body ?? "", l.link ?? null, live ? 1 : 0);
       if (Number(r.changes) === 0) continue;
       kept.push({
         id: Number(r.lastInsertRowid),

@@ -24,6 +24,15 @@ it("uses the owner's original goal, dispatches a selected folder, and rejects un
   host.launchWork = (...a) => {
     starts.push(a);
   };
+  const changes: string[][] = [];
+  host.reviseWork = (i, k, s) => {
+    changes.push([i, k, s]);
+    return s;
+  };
+  host.followWork = (i, s, on) => {
+    changes.push([i, s, String(on)]);
+    return s;
+  };
   const goal = "Use Pi to prepare my club event and write its agenda.";
   const turn: TurnContext = {
     kind: "owner",
@@ -61,6 +70,21 @@ it("uses the owner's original goal, dispatches a selected folder, and rejects un
   await expect(call("team_run", { id, profile: "zcode" })).rejects.toThrow(/worker/);
   await call("team_run", { id, project: tmpdir(), profile: "pi" });
   expect(starts).toEqual([[id, tmpdir(), "pi"]]);
+  await call("team_run", { id, assignments: [{ step: "agenda", profile: "pi" }] });
+  expect(starts.at(-1)).toEqual([id, undefined, undefined, { agenda: "pi" }]);
+  await expect(
+    call("team_run", { id, assignments: [{ step: "agenda", profile: "zcode" }] }),
+  ).rejects.toThrow(/worker/);
+  turn.typedText = "Follow Club journal for this event. Move the agenda to Wednesday.";
+  await call("team_follow", { id, source: "Club journal", action: "follow" });
+  await call("team_revise", { id, step: "agenda", change: "Move the agenda to Wednesday." });
+  expect(changes).toHaveLength(2);
+  await expect(call("team_follow", { id, source: "Other feed", action: "follow" })).rejects.toThrow(
+    /source/,
+  );
+  await expect(call("team_revise", { id, step: "agenda", change: "Invented." })).rejects.toThrow(
+    /Quote/,
+  );
   turn.typedText = "Prepare instructions for the spinning class.";
   await expect(call("team_run", { id, profile: "pi" })).rejects.toThrow(/worker/);
   turn.kind = "letters";
@@ -68,6 +92,8 @@ it("uses the owner's original goal, dispatches a selected folder, and rejects un
     ["team_plan", args],
     ["team_run", { id }],
     ["team_recall", { id }],
+    ["team_follow", { id, source: "Club journal", action: "follow" }],
+    ["team_revise", { id, step: "agenda", change: "Invented." }],
   ] as const)
     await expect(call(n, a)).rejects.toThrow(/owner/);
   turn.kind = "owner";

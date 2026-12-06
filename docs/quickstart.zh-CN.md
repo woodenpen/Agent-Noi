@@ -71,4 +71,4 @@ pnpm --filter @agentherd/desktop start
 
 ### 如果下载中断
 
-首次启动桌面端需要下载 Electron，`fetch-agents` 还需从 GitHub Releases 和 npm 获取工作代理。如果终端报告 `ECONNRESET`，检查终端能否访问对应的发布源，网络恢复后重跑刚才的命令。已经安装并通过校验的工作代理会被复用。等待下载时，仍可以用上面的终端流程处理文本任务。
+首次启动桌面端需要下载 Electron，`fetch-agents` 还需从 GitHub Releases 和 npm 获取工作代理。如果终端报告 `ECONNRESET`，检查终端能否访问对应的发布源。在 Windows 上使用 Node.js 24 和 HTTP 代理时，可以在当前 PowerShell 会话中将 `$env:HTTPS_PROXY` 和 `$env:HTTP_PROXY` 设为自己的代理地址，再设置 `$env:NODE_USE_ENV_PROXY = '1'`，重新运行 `fetch-agents`。已经安装并通过校验的工作代理会被复用。等待下载时，仍可以用上面的终端流程处理文本任务。

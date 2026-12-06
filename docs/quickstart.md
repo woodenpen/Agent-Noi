@@ -71,4 +71,4 @@ Open `summary.md` in the selected folder to check the content. The step record i
 
 ### If a download stops
 
-The first desktop launch needs the Electron binary. The separate `fetch-agents` command gets workers from GitHub Releases and npm. If the terminal reports `ECONNRESET`, check that the terminal can reach the relevant release host and retry the same command when the connection is working. The installer reuses verified worker installations. You can use the terminal workflow above for text tasks in the meantime.
+The first desktop launch needs the Electron binary. The separate `fetch-agents` command gets workers from GitHub Releases and npm. If the terminal reports `ECONNRESET`, check that the terminal can reach the relevant release host. On Windows with Node.js 24 and an HTTP proxy, set `$env:HTTPS_PROXY` and `$env:HTTP_PROXY` to your proxy address in the current PowerShell session, set `$env:NODE_USE_ENV_PROXY = '1'`, then retry `fetch-agents`. The installer reuses verified worker installations. You can use the terminal workflow above for text tasks in the meantime.

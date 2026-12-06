@@ -2,14 +2,14 @@
 
 [English](quickstart.md) · [安装与离线演示](../README.zh-CN.md#快速开始)
 
-完成首页的安装后，在 `Agent-Noi` 目录打开终端。想立即试自己的题目，可以只用本机模型。需要日常对话、个人记忆和消息提醒时，使用桌面与飞书。
+完成首页的安装后，在 `Agent-Noi` 目录打开终端。想立即试自己的题目，可以只用本机模型。需要日常对话、个人记忆和消息提醒时，直接打开桌面端。
 
 ## 用本机模型试一道题
 
 这个示例用本机免密的 OpenAI Chat Completions 兼容服务。如果服务已经在运行，在浏览器打开它的 `/v1/models`，记下返回的 `id`。例如，使用 llama.cpp 时，在单独的终端启动服务，将 `model.gguf` 换成实际权重文件的路径。Windows 若从程序所在目录运行，把命令开头写成 `.\llama-server.exe`。[llama.cpp 下载](https://github.com/ggml-org/llama.cpp/releases) · [可用的 Qwen GGUF 权重](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF)
 
 ```sh
-llama-server -m "model.gguf" --alias noi-local --host 127.0.0.1 --port 8080 --ctx-size 8192
+llama-server -m "model.gguf" --jinja --ctx-size 32768 --parallel 1 --alias noi-local --host 127.0.0.1 --port 8080
 ```
 
 保持服务运行。在仓库的终端提交任务。若使用已有服务，把地址和 `noi-local` 换成它的实际地址与模型 ID。
@@ -38,23 +38,29 @@ node packages/cli/bin/agentherd.ts team list
 node packages/cli/bin/agentherd.ts team show ID
 ```
 
-## 在桌面或飞书里工作
+## 在桌面开始对话
 
 在 Windows 或 macOS 的仓库终端启动桌面端。首次启动会准备 Electron 并构建界面。
 
 ```sh
-pnpm --filter @agentherd/desktop start
+pnpm noi:desktop
 ```
 
-1. 当前源码版的欢迎页显示「欢迎使用 AgentHerd」。点「开始」，选好称呼和桌宠，然后用飞书或 Lark 扫码。可以先浏览设置，开始桌面对话前需完成绑定。
-2. 在「添加模型服务」中选一个你能使用的服务。用本机模型时，添加自定义服务，填上面的地址和模型 ID，本例的 API Key 可留空。然后在「给主管选模型」中选中模型并测试。
-3. 点桌宠打开对话，或给绑定的飞书机器人发消息。先告诉它「以后汇报时用编号列出要点」，再把下面这条任务发到**对话框**。
+1. 打开「欢迎使用 Agent-Noi」，点「开始」，填写称呼并选一个桌宠。
+2. 在「添加模型服务」选择可用的服务。本机服务可选「自定义服务」，填入 Base URL 和模型 ID，留空免密服务的 Key。保存后，在「给主管选模型」中选中它并等待测试完成。
+3. 点「进入 Agent-Noi」，在左侧「对话」发消息。也可以点桌宠打开同一段对话。先告诉它「以后汇报时用编号列出要点」，再把下面的任务发到对话框。
 
 ```text
 /team do --text 这次更新增加了 CSV 导出，修复了暗色模式下文字对比度不足的问题。请给客户写一段更新说明，再给测试同事列一份验收清单。
 ```
 
 交付时检查更新说明和清单是否都涵盖了两项改动。用 `/team list` 找到任务 ID，`/team show ID 步骤名` 查看该步原文，`/team recap ID` 按当前汇报偏好摘录结果。
+
+### 用手机继续对话（可选）
+
+在「设置 → 飞书 · 可选」点「扫码绑定」，用飞书或 Lark 完成授权。连接后，新消息、任务结果和审批卡片同步到手机。绑定前或断线期间已送达本机的内容，可回到桌面查看。在同一处点「解除绑定」，本机的任务和记忆会保留。企业微信和钉钉连接器中指定须在已绑定聊天渠道确认的写操作，仍需在该渠道确认。
+
+任务调度、工作代理和记忆库都在运行 Agent-Noi 的机器上。Windows 收起主窗口到托盘、macOS 关闭主窗口时，后台可以继续工作。机器休眠、关机或宿主进程退出后，助手无法实时收取消息、回复或执行任务。若要全天使用，可把宿主、模型连接和工作目录配置在一台常开的机器上，并在那里绑定飞书。
 
 ### 让工作代理交付一个文件
 

@@ -126,6 +126,46 @@ describe("Host", () => {
     expect(t.host.tasks()).toEqual({ tasks: [], items: [] });
   });
 
+  it("E2E-NOI-DESKTOP: local work and memory survive pairing and unlinking the bot", async () => {
+    const t = makeHost();
+    await t.host.start();
+    expect(t.channels).toHaveLength(0);
+    expect(t.host.pet().connected).toBe(true);
+    const teams = await t.host.petSay("/team list");
+    expect(teams.last?.text).toBeTruthy();
+    expect(
+      teams.cards.some((c) => c.owner && c.view.kind === "text" && c.view.text === "/team list"),
+    ).toBe(true);
+    const board = await t.host.petSay("status");
+    expect(
+      board.cards.some((c) => c.view.kind === "text" && c.view.text === "当前没有任务。"),
+    ).toBe(true);
+    t.host.setProfile("称呼", "Noi Tester");
+    const timer = (
+      await t.host.mailboxAdd({
+        kind: "timer",
+        name: "Review",
+        note: "Read the draft",
+        when: { kind: "daily", at: "15:00" },
+      })
+    ).sources[0];
+    const original = (t.host as unknown as { herd: Herd }).herd;
+    t.host.setupFeishu();
+    await until(() => t.host.status().channel.connected);
+    const paired = readConfig(t.home);
+    if (!paired.channel) throw new Error("Expected a saved binding");
+    writeConfig(t.home, { ...paired, channel: { ...paired.channel, data: { appId: "test-bot" } } });
+    t.secrets.set("feishu:test-bot", "fixture");
+    await t.host.disconnectFeishu();
+    expect(t.secrets.get("feishu:test-bot")).toBeUndefined();
+    expect(t.host.status().channel).toEqual({ bound: false, connected: false });
+    expect(readConfig(t.home).channel).toBeUndefined();
+    expect((t.host as unknown as { herd: Herd }).herd).toBe(original);
+    expect(t.host.ownerProfile()).toMatchObject({ 称呼: "Noi Tester" });
+    expect(t.host.mailbox().sources.map((item) => item.id)).toContain(timer?.id);
+    expect((await t.host.petSay("/help")).last?.text).toBeTruthy();
+  });
+
   it("binds the channel through setup and connects", async () => {
     const t = makeHost();
     await t.host.start();
@@ -516,19 +556,8 @@ describe("Host", () => {
   }, 20_000);
 
   it("timers and GitHub work live in the 信箱; a timer shows when it runs next (ADR 0100)", async () => {
-    const off = makeHost(false);
-    await off.host.start();
-    expect(off.host.mailbox().on).toBe(false);
-    await expect(
-      off.host.mailboxAdd({
-        kind: "timer",
-        name: "看新 issue",
-        note: "看看 PI-Desktop 有没有新 issue",
-        when: { kind: "daily", at: "09:00" },
-      }),
-    ).rejects.toThrow(/not running/);
-
-    const t = makeHost(true);
+    const t = makeHost(false);
+    expect(t.host.mailbox().on).toBe(false);
     await t.host.start();
     const view = await t.host.mailboxAdd({
       kind: "timer",
@@ -760,12 +789,13 @@ describe("the owner's profile card (ADR 0091)", () => {
     expect([...PROFILE_FIELD_NAMES]).toEqual([...PROFILE_FIELDS]);
   });
 
-  it("keeps a 称呼 set in the guide until AgentHerd runs, then writes it to memory", async () => {
+  it("saves the onboarding name locally and keeps it after pairing", async () => {
     const t = makeHost();
     await t.host.start();
     expect(t.host.ownerProfile()).toEqual({});
     expect(t.host.setProfile("称呼", "  火哥 ")).toEqual({ 称呼: "火哥" });
-    expect(readConfig(t.home).profileWaiting).toEqual({ 称呼: "火哥" });
+    expect(readConfig(t.home).profileWaiting).toBeUndefined();
+    expect(t.host.memories().entries.some((e) => e.abstract === "称呼：火哥")).toBe(true);
     expect(() => t.host.setProfile("爱好" as "称呼", "爬山")).toThrow(/field must be one of/);
     expect(() => t.host.setProfile("在做", "很".repeat(61))).toThrow(/at most 60/);
 

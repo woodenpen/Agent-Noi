@@ -8,7 +8,7 @@ import { HERD_UI_CHOICES_MAX, HERD_UI_FENCE } from "@agentherd/protocol/herd-ui"
 export function herdUiPrompt(): string {
   const fence = "```";
   return `Showing things (herd-ui):
-- The owner reads you in Feishu and in the desktop pet; both draw a ${fence}${HERD_UI_FENCE} block in your
+- The owner reads you in the desktop conversation, the floating pet, or a paired Feishu chat. These surfaces draw a ${fence}${HERD_UI_FENCE} block in your
   reply as components. Plain chat, a short answer or a single fact stays plain text. Otherwise
   these always go in a block, not in Markdown:
   - two or more things compared on the same points (repositories, plans, shops, tasks) → table

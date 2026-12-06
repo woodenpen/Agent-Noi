@@ -1,7 +1,7 @@
 /* The desktop pet window (ADR 0070): transparent, no page around the pet. */
 
-html,
-body {
+.pet-window,
+.pet-window body {
   margin: 0;
   background: transparent;
   overflow: hidden;
@@ -41,28 +41,28 @@ body {
 }
 
 /* Thin, quiet scrollbars, as in the app; the system's own drew a white strip in dark mode. */
-:root {
+.pet-window {
   color-scheme: light dark;
 }
 
-::-webkit-scrollbar {
+.pet-window ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
 
-::-webkit-scrollbar-thumb {
+.pet-window ::-webkit-scrollbar-thumb {
   border: 3px solid transparent;
   border-radius: 999px;
   background: rgba(128, 128, 128, 0.4);
   background-clip: content-box;
 }
 
-::-webkit-scrollbar-thumb:hover {
+.pet-window ::-webkit-scrollbar-thumb:hover {
   background-color: var(--pet-muted);
 }
 
-::-webkit-scrollbar-track,
-::-webkit-scrollbar-corner {
+.pet-window ::-webkit-scrollbar-track,
+.pet-window ::-webkit-scrollbar-corner {
   background: transparent;
 }
 

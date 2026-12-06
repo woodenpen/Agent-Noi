@@ -7,6 +7,7 @@
   },
   "packageManager": "pnpm@11.18.0",
   "scripts": {
+    "noi:desktop": "pnpm --filter @agentherd/desktop start",
     "noi:demo": "node scripts/noi-work-demo.ts",
     "noi:follow-demo": "node scripts/noi-follow-demo.ts",
     "noi:style-live": "node scripts/noi-style-live.ts",

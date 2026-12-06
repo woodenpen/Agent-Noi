@@ -1,13 +1,8 @@
-// The desktop pet (ADR 0070): a tee in front of the chat channel. Everything AgentHerd sends to
-// the owner still goes to Feishu; the pet sees the same views, shows the latest one in its bubble
-// with the buttons of whatever waits for the owner, and passes what the owner types or presses
-// there back in as the owner's own message or button press; what the owner typed is quoted on top
-// of the Herder's next chat answer rather than sent alone, so the chat app does not ring for it.
-// The expanded pet shows the Herder's conversation kept in herd.db (`historyOf`), so it reaches
-// back past restarts, with the cards sent to the owner (reports, approvals, questions) kept in
-// herd.db too (ADR 0072). It never writes text of its own and makes no model calls.
+// The desktop conversation and its optional paired chat share one owner inbox.
 
-import type { HerderTurn, OwnerCard } from "@agentherd/core";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { randomUUID } from "node:crypto";
+import { type HerderTurn, type OwnerCard, parseCommand } from "@agentherd/core";
 import { quietReply, withoutContextMarks } from "@agentherd/herder";
 import type {
   Channel,
@@ -16,7 +11,6 @@ import type {
   InboundImage,
   InboundSink,
   MessageRef,
-  SetupUI,
   View,
 } from "@agentherd/protocol";
 import { HERD_UI_TARGET, hasHerdUi, herdUiChoices } from "@agentherd/protocol/herd-ui";
@@ -298,7 +292,11 @@ export function petConversation(
   // A full window of lines starts somewhere in the past: older cards would stand alone.
   const from = turns.length >= PET_HISTORY_MAX ? (turns[0]?.at ?? "") : "";
   const kept = stored.filter(
-    (c): c is OwnerCard & { view: PetCardView } => c.at >= from && isCardView(c.view),
+    (c): c is OwnerCard & { view: PetCardView } =>
+      c.at >= from &&
+      ((c.view.kind === "text" &&
+        (c.ref.startsWith("command-input:") || c.ref.startsWith("command-output:"))) ||
+        isCardView(c.view)),
   );
   const views = kept.map((c) => c.view);
   return {
@@ -306,7 +304,13 @@ export function petConversation(
       turns.filter((t) => !shownAsCard(t, views)),
       titleOf,
     ),
-    cards: kept.map((c) => ({ ref: c.ref, at: c.at, view: forPet(c.view), open: isOpen(c.ref) })),
+    cards: kept.map((c) => ({
+      ref: c.ref,
+      at: c.at,
+      view: forPet(c.view),
+      open: isOpen(c.ref),
+      ...(c.ref.startsWith("command-input:") ? { owner: true as const } : {}),
+    })),
   };
 }
 
@@ -341,6 +345,7 @@ interface HeldEcho {
 
 export class PetFeed {
   private seq = 0;
+  private readonly command = new AsyncLocalStorage<{ active: boolean }>();
   private lastLine: Entry | undefined;
   /** Cards with buttons that still work, by message ref, oldest first. */
   private readonly open = new Map<string, View>();
@@ -356,10 +361,14 @@ export class PetFeed {
     this.opts = opts;
   }
 
-  /** The channel the herd uses: the same as `inner`, and the pet sees what it sends. */
-  wrap(inner: Channel): Channel {
-    this.inner = inner;
-    return new PetChannel(inner, this);
+  /** The paired chat receives an echo only while it is connected. */
+  mirror(channel: Channel | undefined): void {
+    const held = this.held;
+    if (held !== undefined && held.channel !== channel) {
+      clearTimeout(held.timer);
+      this.held = undefined;
+    }
+    this.inner = channel;
   }
 
   private changed(): void {
@@ -409,19 +418,27 @@ export class PetFeed {
       const pictures = images.length === 0 ? "" : ` 🖼️×${images.length}`;
       this.hold(this.inner, [this.opts.echo(`${t}${pictures}`.trim())]);
     }
-    await sink({
-      kind: "message",
-      text: t,
-      from: ownerId,
-      ...(images.length === 0 ? {} : { images }),
-    });
+    const deliver = () =>
+      sink({ kind: "message", text: t, from: ownerId, ...(images.length === 0 ? {} : { images }) });
+    if (this.opts.keep === undefined || parseCommand(t).kind === "text") {
+      await deliver();
+      return;
+    }
+    // Commands bypass model-turn history. Their receipts still belong in the owner's conversation.
+    this.opts.keep(`command-input:${randomUUID()}`, { kind: "text", text: t });
+    this.changed();
+    const scope = { active: true };
+    try {
+      await this.command.run(scope, deliver);
+    } finally {
+      scope.active = false;
+    }
   }
 
-  private hold(channel: Channel, lines: string[], first = false): void {
+  private hold(channel: Channel, lines: string[]): void {
     const held = this.held;
     if (held !== undefined && held.channel === channel) {
-      if (first) held.lines.unshift(...lines);
-      else held.lines.push(...lines);
+      held.lines.push(...lines);
       return;
     }
     if (held !== undefined) void this.flush(held.channel);
@@ -452,12 +469,6 @@ export class PetFeed {
     return held.lines;
   }
 
-  /** @internal The view could not be sent: its echo waits again. */
-  returnEcho(channel: Channel, lines: string[]): void {
-    this.hold(channel, lines, true);
-  }
-
-  /** @internal This chat message carries the echo; updates keep it. */
   rememberEcho(ref: MessageRef, echo: string): void {
     this.echoed.set(key(ref), echo);
     if (this.echoed.size > ECHOED_MAX) {
@@ -485,7 +496,7 @@ export class PetFeed {
 
   private inbound(): { sink: InboundSink; ownerId: string } {
     if (this.sink === undefined || this.ownerId === undefined) {
-      throw new Error("AgentHerd 还没连上飞书，先在 App 里设置好");
+      throw new Error("本机助手尚未就绪，请稍后重试");
     }
     return { sink: this.sink, ownerId: this.ownerId };
   }
@@ -498,8 +509,8 @@ export class PetFeed {
   }
 
   /** @internal The herd stopped: its cards can no longer be answered. */
-  detach(inner: Channel): void {
-    if (inner !== this.inner) return;
+  detach(): void {
+    this.inner = undefined;
     this.sink = undefined;
     this.ownerId = undefined;
     this.open.clear();
@@ -509,7 +520,22 @@ export class PetFeed {
   /** @internal */
   sent(ref: MessageRef, view: View): void {
     const k = key(ref);
+    let card = isCardView(view) ? k : undefined;
     this.keep(k, view);
+    if (card === undefined && this.command.getStore()?.active && this.opts.keep) {
+      let response: string | undefined;
+      if (view.kind === "text") response = view.text;
+      if (view.kind === "board")
+        response = view.rows.length
+          ? view.rows.map((r) => `${r.task} · ${r.stage}`).join("\n")
+          : "当前没有任务。";
+      if (view.kind === "relay")
+        response = `${view.active ? "开始接管" : "结束接管"} · ${view.taskLabel}`;
+      if (response !== undefined) {
+        card = `command-output:${k}`;
+        this.opts.keep(card, { kind: "text", text: response });
+      }
+    }
     const open = buttonsOf(view).length > 0;
     if (open) this.open.set(k, view);
     const line = lineOf(view);
@@ -520,10 +546,10 @@ export class PetFeed {
         id: this.seq,
         at: this.now().toISOString(),
         ref: k,
-        ...(isCardView(view) ? { card: k } : {}),
+        ...(card === undefined ? {} : { card }),
       };
     }
-    if (open || line !== undefined) this.changed();
+    if (open || line !== undefined || card !== undefined) this.changed();
   }
 
   private keep(ref: string, view: View): void {
@@ -559,70 +585,159 @@ export class PetFeed {
   }
 }
 
-class PetChannel implements Channel {
-  readonly id: string;
-  readonly capabilities: ChannelCapability[];
-  private readonly inner: Channel;
+export const DESKTOP_BINDING: ChannelBinding = {
+  channelId: "desktop",
+  ownerId: "local-owner",
+  data: {},
+};
+
+type OwnerSink = (input: Parameters<InboundSink>[0], source?: "local") => ReturnType<InboundSink>;
+
+/** One local owner inbox for the lifetime of the herd. Pairing only changes the remote transport. */
+export class DesktopChannel implements Channel {
+  readonly id = DESKTOP_BINDING.channelId;
+  readonly capabilities: ChannelCapability[] = [
+    "buttons",
+    "free-text",
+    "update-message",
+    "table",
+    "files",
+  ];
+  private remote: Channel | undefined;
+  private generation = 0;
+  private sink: OwnerSink | undefined;
+  private ownerId = DESKTOP_BINDING.ownerId;
+  error: string | undefined;
+
   private readonly feed: PetFeed;
+  private readonly changed: () => void;
 
-  constructor(inner: Channel, feed: PetFeed) {
-    this.inner = inner;
+  private readonly restore: (() => Promise<unknown>) | undefined;
+
+  constructor(feed: PetFeed, changed: () => void, restore?: () => Promise<unknown>) {
+    this.restore = restore;
     this.feed = feed;
-    this.id = inner.id;
-    this.capabilities = inner.capabilities;
+    this.changed = changed;
   }
 
-  setup(ui: SetupUI): Promise<ChannelBinding> {
-    return this.inner.setup(ui);
+  get connected(): boolean {
+    return this.remote !== undefined;
   }
 
-  async start(
-    binding: ChannelBinding,
-    sink: (inbound: Parameters<InboundSink>[0], source?: "local") => ReturnType<InboundSink>,
-  ): Promise<void> {
-    // The owner moved on in the chat: what they typed in the pet goes first, alone, so it is
-    // never quoted on an answer to something else.
-    await this.inner.start(binding, async (inbound) => {
-      await this.feed.flush(this.inner);
-      await sink(inbound);
-    });
-    this.feed.attach(binding, (inbound) => sink(inbound, "local"));
+  async setup(): Promise<ChannelBinding> {
+    return DESKTOP_BINDING;
+  }
+
+  async start(binding: ChannelBinding, sink: OwnerSink): Promise<void> {
+    this.ownerId = binding.ownerId;
+    this.sink = sink;
+    this.feed.attach(binding, (event) => sink(event, "local"));
+    // Give a saved transport a chance to receive startup notifications. A slow handshake
+    // continues in the background while local recovery, watches and timers start.
+    if (this.restore) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          this.restore(),
+          new Promise<void>((done) => {
+            timer = setTimeout(done, 2000);
+          }),
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+  }
+
+  /** A late handshake or callback from a replaced bot cannot reclaim the inbox. */
+  async connect(channel?: Channel, binding?: ChannelBinding): Promise<void> {
+    const generation = ++this.generation;
+    const previous = this.remote;
+    this.remote = undefined;
+    this.error = undefined;
+    this.feed.mirror(undefined);
+    this.changed();
+    if (previous !== undefined) {
+      await previous.stop().catch(() => {});
+    }
+    if (
+      channel === undefined ||
+      binding === undefined ||
+      generation !== this.generation ||
+      !this.sink
+    )
+      return;
+    try {
+      await channel.start(binding, async (event) => {
+        if (generation !== this.generation || event.from !== binding.ownerId) return;
+        await this.feed.flush(channel);
+        if (generation === this.generation) await this.sink?.({ ...event, from: this.ownerId });
+      });
+      if (generation === this.generation) {
+        this.remote = channel;
+        this.feed.mirror(channel);
+        this.changed();
+        return;
+      }
+    } catch (error) {
+      if (generation === this.generation) {
+        this.error = error instanceof Error ? error.message : String(error);
+        this.changed();
+      }
+    }
+    await channel.stop().catch(() => {});
   }
 
   async stop(): Promise<void> {
-    await this.feed.flush(this.inner);
-    this.feed.detach(this.inner);
-    await this.inner.stop();
+    this.sink = undefined;
+    if (this.remote !== undefined) await this.feed.flush(this.remote);
+    this.feed.detach();
+    await this.connect();
   }
 
-  async send(view: View): Promise<MessageRef> {
-    const lines = this.feed.takeEcho(this.inner, view);
-    if (lines === undefined) {
-      const ref = await this.inner.send(view);
-      this.feed.sent(ref, view);
-      return ref;
+  /** The local delivery succeeds even when the optional network destination fails. */
+  private transportFailed(channel: Channel, error: unknown): void {
+    if (this.remote !== channel) return;
+    this.error = error instanceof Error ? error.message : String(error);
+    this.remote = undefined;
+    this.generation++;
+    this.feed.mirror(undefined);
+    this.changed();
+    void channel.stop().catch(() => {});
+  }
+
+  async send(view: View, delivery?: "paired-owner"): Promise<MessageRef> {
+    const channel = this.remote;
+    if (delivery === "paired-owner" && channel === undefined)
+      throw new Error("This action needs confirmation in a paired chat");
+    let ref: MessageRef = { channelId: this.id, id: randomUUID() };
+    if (channel !== undefined) {
+      const lines = this.feed.takeEcho(channel, view);
+      const echo = lines === undefined ? undefined : echoQuote(lines);
+      try {
+        ref = await channel.send(echo === undefined ? view : withEcho(view, echo));
+        if (echo !== undefined) this.feed.rememberEcho(ref, echo);
+      } catch (error) {
+        this.transportFailed(channel, error);
+        if (delivery === "paired-owner") throw error;
+      }
     }
-    const echo = echoQuote(lines);
-    let ref: MessageRef;
-    try {
-      ref = await this.inner.send(withEcho(view, echo));
-    } catch (error) {
-      this.feed.returnEcho(this.inner, lines);
-      throw error;
-    }
-    this.feed.rememberEcho(ref, echo);
-    // The pet shows the Herder's words alone: the owner's line is already in its conversation.
     this.feed.sent(ref, view);
     return ref;
   }
 
   async update(ref: MessageRef, view: View): Promise<void> {
-    const echo = this.feed.echoOf(ref);
-    await this.inner.update(ref, echo === undefined ? view : withEcho(view, echo));
     this.feed.updated(ref, view);
+    const channel = this.remote;
+    if (channel !== undefined && ref.channelId === channel.id) {
+      const echo = this.feed.echoOf(ref);
+      // A recalled or uneditable card does not disconnect the other live cards.
+      await channel.update(ref, echo === undefined ? view : withEcho(view, echo));
+    }
   }
 
-  pin(ref: MessageRef): Promise<void> {
-    return this.inner.pin(ref);
+  async pin(ref: MessageRef): Promise<void> {
+    const channel = this.remote;
+    if (channel !== undefined && ref.channelId === channel.id) await channel.pin(ref);
   }
 }

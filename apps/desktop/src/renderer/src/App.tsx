@@ -9,6 +9,7 @@ import {
   ListTodo,
   Loader2,
   type LucideIcon,
+  MessagesSquare,
   Plug,
   Settings,
   SquareTerminal,
@@ -20,6 +21,7 @@ import { SidebarStatus } from "./components/SidebarStatus";
 import { Dot, Toasts } from "./components/ui";
 import { FirstRun } from "./firstrun/FirstRun";
 import { AgentsPage } from "./pages/AgentsPage";
+import { ChatPage } from "./pages/ChatPage";
 import { ConnectionsPage } from "./pages/ConnectionsPage";
 import { DocsPage } from "./pages/DocsPage";
 import { HerdersPage } from "./pages/HerdersPage";
@@ -32,6 +34,7 @@ import { isMac } from "./platform";
 import { type Page, startStore, useApp } from "./store";
 
 const NAV: { page: Page; label: string; icon: LucideIcon }[] = [
+  { page: "chat", label: "对话", icon: MessagesSquare },
   { page: "tasks", label: "任务", icon: ListTodo },
   { page: "herders", label: "主管", icon: Bot },
   { page: "memory", label: "记忆", icon: Brain },
@@ -44,6 +47,7 @@ const NAV: { page: Page; label: string; icon: LucideIcon }[] = [
 ];
 
 const HEADERS: Record<Page, { title: string; hint: string }> = {
+  chat: { title: "对话", hint: "交代任务、查看进度，或回应主管的提问" },
   tasks: { title: "任务", hint: "Agent 在做什么，哪些在等你" },
   herders: {
     title: "主管",
@@ -51,7 +55,7 @@ const HEADERS: Record<Page, { title: string; hint: string }> = {
   },
   memory: {
     title: "记忆",
-    hint: "主管长期记住的事；不对就改掉或忘掉，飞书里也能用 /记忆 查看",
+    hint: "主管长期记住的事；可随时查看、纠正或删除",
   },
   mailbox: {
     title: "信箱",
@@ -81,8 +85,11 @@ function Sidebar() {
       {/* The traffic lights of the hiddenInset title bar sit in this strip on macOS;
           Windows/Linux reserve 36px to align with the top caption frame strip. */}
       <div className={`app-drag shrink-0 ${mac ? "h-(--ah-titlebar-height)" : "h-9"}`} />
-      <div className="app-drag px-4 pt-1 pb-5">
+      <div className="app-drag flex items-center gap-1.5 px-2.5 pt-1 pb-5">
         <Logo size={28} />
+        <span className="whitespace-nowrap font-semibold text-ink text-md tracking-tight">
+          Agent-Noi
+        </span>
       </div>
       <nav className="flex flex-col gap-px px-2">
         {NAV.map(({ page: p, label, icon: Icon }) => {
@@ -128,7 +135,7 @@ function ConnectionBanner() {
     <div className="shrink-0 overflow-hidden px-8 pb-3 [scrollbar-gutter:stable]">
       <div className="mx-auto flex max-w-[760px] items-center gap-2 rounded-lg bg-warning-soft px-3 py-2 text-md text-warning-text">
         <WifiOff size={14} />
-        正在连接 AgentHerd 服务…
+        正在连接本机助手…
       </div>
     </div>
   );
@@ -150,6 +157,8 @@ function CurrentPage() {
 
 function PageBody({ page }: { page: Page }) {
   switch (page) {
+    case "chat":
+      return <ChatPage />;
     case "tasks":
       return <TasksPage />;
     case "herders":
@@ -190,7 +199,12 @@ export function App() {
         <div className="flex min-w-0 flex-1 flex-col pr-2 pb-2">
           <div className={`app-drag shrink-0 ${mac ? "h-2" : "h-9"}`} />
           <main className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border border-line bg-canvas">
-            {page === "docs" ? (
+            {page === "chat" ? (
+              <>
+                <ConnectionBanner />
+                <CurrentPage />
+              </>
+            ) : page === "docs" ? (
               // 文档 uses the whole card: a library tree and the article (ADR 0108).
               <>
                 <ConnectionBanner />

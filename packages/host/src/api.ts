@@ -695,6 +695,8 @@ export type PetCardView = ReportView | ItemView | AskView | TextView;
 
 /** A card sent to the owner, in its latest form, kept in herd.db (ADR 0072). */
 export interface PetCard {
+  /** A command entered by the owner, kept outside model-turn history. */
+  owner?: true;
   /** `channelId:messageId`. */
   ref: string;
   /** When it was first sent. */
@@ -1227,6 +1229,7 @@ export interface HostApi {
   /** Starts the one-scan Feishu setup; progress comes as "setup" events. */
   setupFeishu(): SetupState;
   cancelSetup(): SetupState;
+  disconnectFeishu(): Promise<HostStatus>;
   setupState(): SetupState;
   updateSettings(patch: SettingsPatch): HostStatus;
   /** The owner's models in tiers; the Herder reads them to pick a task's model (ADR 0028). */
@@ -1388,6 +1391,7 @@ export const HOST_METHODS: readonly HostMethod[] = [
   "showFoundServices",
   "setupFeishu",
   "cancelSetup",
+  "disconnectFeishu",
   "setupState",
   "updateSettings",
   "modelTiers",

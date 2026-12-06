@@ -14,7 +14,7 @@ export interface MenuBarState {
 }
 
 export interface MenuBarActions {
-  openApp(): void;
+  openApp(taskId?: string, page?: "chat" | "tasks"): void;
   /** Shows the pet's panel on a page; false when the pet is off. */
   showPet(tab: NoticeTab): boolean;
   setPet(patch: Partial<PetSettings>): void;
@@ -79,7 +79,7 @@ export class MenuBar {
     if (process.platform === "darwin") this.tray.setTitle(m.title);
     this.tray.setToolTip(m.tooltip);
     const show = (tab: NoticeTab) => () => {
-      if (!this.opts.showPet(tab)) this.opts.openApp();
+      if (!this.opts.showPet(tab)) this.opts.openApp(undefined, tab === "tasks" ? "tasks" : "chat");
     };
     const items: MenuItemConstructorOptions[] = [
       { label: m.status, enabled: false },
@@ -102,7 +102,7 @@ export class MenuBar {
         enabled: pet !== undefined,
         click: () => this.opts.setPet({ on: pet?.on !== true }),
       },
-      { label: "打开 AgentHerd", click: () => this.opts.openApp() },
+      { label: "打开 Agent-Noi", click: () => this.opts.openApp() },
       { type: "separator" },
       {
         label: "免打扰",
@@ -138,7 +138,7 @@ export class MenuBar {
         ],
       },
       { type: "separator" },
-      { label: "退出 AgentHerd", click: () => this.opts.quit() },
+      { label: "退出 Agent-Noi", click: () => this.opts.quit() },
     ];
     this.tray.setContextMenu(Menu.buildFromTemplate(items));
   }

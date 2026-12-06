@@ -721,7 +721,7 @@ export function MailboxPage() {
       <Group>
         <EmptyState
           icon={<Inbox size={18} />}
-          text="连上飞书、AgentHerd 开始工作后，就能在这里加来源，看主管怎么处理每一封信。"
+          text="本机助手就绪后，就能在这里加来源，看主管怎么处理每一封信。"
         />
       </Group>
     );

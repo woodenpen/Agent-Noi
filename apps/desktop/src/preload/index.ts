@@ -95,6 +95,11 @@ const bridge: Bridge = {
       return () => ipcRenderer.removeListener("app:open-doc", handler);
     },
   },
+  onOpenPage(listener) {
+    const handler = (_e: unknown, page: "chat" | "tasks") => listener(page);
+    ipcRenderer.on("app:open-page", handler);
+    return () => ipcRenderer.removeListener("app:open-page", handler);
+  },
   onOpenTask(listener) {
     const handler = (_e: unknown, taskId: string) => listener(taskId);
     ipcRenderer.on("app:open-task", handler);

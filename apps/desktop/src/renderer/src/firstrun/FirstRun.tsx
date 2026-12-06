@@ -1,12 +1,11 @@
 // The first run: one question per screen, over the whole window, with Back and Continue.
-// Order: 欢迎 → 怎么叫你 → 选主管形象 → 绑定飞书 → 添加模型服务 → 给主管选模型 → 完成 (ADR 0091).
+// Order: 欢迎 → 怎么叫你 → 选主管形象 → 添加模型服务 → 给主管选模型 → 完成 (ADR 0091).
 // Every step after 欢迎 can wait.
 
 import type { PetFigure } from "@agentherd/host/api";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { useFeishuSetup } from "../components/FeishuSetup";
 import { FoundServices } from "../components/FoundServices";
 import { Logo } from "../components/Logo";
 import { useServiceDraft } from "../components/ServiceDraft";
@@ -18,7 +17,6 @@ import { call, useApp } from "../store";
 import {
   BODY,
   DoneBody,
-  FeishuBody,
   FigureBody,
   HerderBody,
   NameBody,
@@ -27,7 +25,7 @@ import {
 } from "./FirstRunSteps";
 import "./first-run.css";
 
-type Step = "welcome" | "name" | "figure" | "feishu" | "service" | "herder" | "done";
+type Step = "welcome" | "name" | "figure" | "service" | "herder" | "done";
 /** The parts of the service step: the saved list, the grid of services, then one form. */
 type ServicePart = "list" | "pick" | "form";
 
@@ -40,9 +38,9 @@ const WIDE = "w-full max-w-[880px]";
 const FILL = "h-[max(300px,calc(100vh-296px))]";
 const UP_TO = "max-h-[max(200px,calc(100vh-296px))]";
 
-const ORDER: readonly Step[] = ["welcome", "name", "figure", "feishu", "service", "herder", "done"];
+const ORDER: readonly Step[] = ["welcome", "name", "figure", "service", "herder", "done"];
 /** The steps that get a dot; 欢迎 does not. */
-const DOTTED: readonly Step[] = ["name", "figure", "feishu", "service", "herder", "done"];
+const DOTTED: readonly Step[] = ["name", "figure", "service", "herder", "done"];
 
 /** Runs a state change as a view transition where the browser has them (fade and blur). */
 function transition(change: () => void) {
@@ -82,7 +80,6 @@ export function FirstRun() {
   const finish = useApp((s) => s.finishFirstRun);
   const services = useApp((s) => s.models?.services ?? []);
   const herderRef = useApp((s) => s.models?.roles.herder);
-  const flow = useFeishuSetup();
   const draft = useServiceDraft();
   const herder = useHerderChoice();
   const figure = useApp((s) => s.status?.pet?.figure ?? "deepseek");
@@ -125,21 +122,8 @@ export function FirstRun() {
     draft.pick({ kind: "builtin", provider: preset });
     draft.setPicked(preset.models.slice(0, 3).map((m) => m.id));
   }
-  const running = useRef(flow.running);
-  running.current = flow.running;
-
-  // A binding still running when the flow closes is cancelled.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once, when the flow closes
-  useEffect(
-    () => () => {
-      if (running.current) void flow.cancel();
-    },
-    [],
-  );
-
   const go = (next: Step, nextPart?: ServicePart) =>
     transition(() => {
-      if (step === "feishu" && next !== "feishu" && flow.running) void flow.cancel();
       setStep(next);
       if (next === "service") setPart(nextPart ?? (services.length > 0 ? "list" : "pick"));
     });
@@ -180,13 +164,6 @@ export function FirstRun() {
       hint = "主管会以这个样子待在桌面一角，有事会动、会说话。以后在「设置」里也能换。";
       body = <FigureBody figure={figure} pick={(f) => void pickFigure(f)} />;
       break;
-    case "feishu":
-      title = "绑定飞书";
-      hint = "扫一次码，AgentHerd 会建好机器人。之后进度和审批请求都发到飞书。";
-      body = <FeishuBody flow={flow} />;
-      ready = flow.bound;
-      reason = ready ? undefined : "扫码绑定后才能继续";
-      break;
     case "service":
       if (part === "list") {
         title = "添加模型服务";
@@ -199,7 +176,7 @@ export function FirstRun() {
         );
       } else if (part === "pick") {
         title = "添加模型服务";
-        hint = "主管要用一个大模型来读懂任务。选择你有 Key 的服务。";
+        hint = "主管要用一个大模型来读懂任务。选择已有的服务，或连接本机模型。";
         body = (
           <div className={`${WIDE} ${UP_TO} flex flex-col`}>
             <ServiceChooser draft={draft} onPicked={() => goPart("form")} />
@@ -210,7 +187,10 @@ export function FirstRun() {
         onPrimary = () => goPart("form");
       } else {
         title = draft.choice?.kind === "custom" ? "连接自定义服务" : `连接 ${draft.choiceName}`;
-        hint = "填写 Key，选择要启用的模型。之后可在「模型」页修改。";
+        hint =
+          draft.choice?.kind === "custom"
+            ? "填写服务地址和模型 ID。免密本机服务可留空 Key。"
+            : "填写 Key，选择要启用的模型。之后可在「模型」页修改。";
         body = (
           <div className={`${WIDE} ${FILL} flex flex-col gap-3`}>
             <ServiceForm draft={draft} allowAdvanced={false} />
@@ -225,7 +205,7 @@ export function FirstRun() {
       break;
     case "herder":
       title = "给主管选模型";
-      hint = "主管在飞书里回答你、帮你开任务、跟进进度。它不会替你批准任何请求。";
+      hint = "主管用这个模型在桌面回答你、分派任务。需要授权时由你决定。";
       body = <HerderBody herder={herder} />;
       ready = herderRef !== undefined && herder.testing === null;
       reason = herderRef === undefined ? "先选一个模型" : undefined;
@@ -234,7 +214,7 @@ export function FirstRun() {
       title = "准备好了";
       hint = "没完成的项目，之后在「设置」「主管」「模型」页都能补上。";
       body = <DoneBody />;
-      primary = "进入 AgentHerd";
+      primary = "进入 Agent-Noi";
       onPrimary = finish;
       break;
   }
@@ -272,11 +252,10 @@ export function FirstRun() {
             <Logo size={64} />
             <div className="flex flex-col items-center gap-3">
               <h1 className="font-semibold text-[length:calc(30px*var(--ah-font-scale))] text-ink tracking-[-0.6px]">
-                欢迎使用 AgentHerd
+                欢迎使用 Agent-Noi
               </h1>
               <p className="max-w-[400px] text-base text-ink-muted leading-6">
-                在飞书里跟主管说要做什么，它在你的电脑上开 Agent
-                去做，做完用自己的话告诉你；要推送、发消息这类出这台电脑的事，会先问你。
+                在桌面把任务交给 Noi。它记住你的偏好，协调工作代理，在需要你决定时把卡片送到对话里。
               </p>
             </div>
             <Button variant="primary" type="submit" className="mt-2 h-10 min-w-[200px] text-base">

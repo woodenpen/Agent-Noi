@@ -5,9 +5,11 @@ import { fileURLToPath } from "node:url";
 import { FakeChannel, type SentMessage } from "@agentherd/channel-fake";
 import { Herd, type HerderTurn, type OwnerCard, Store } from "@agentherd/core";
 import type { Inbound, ItemView, ReportView, View } from "@agentherd/protocol";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { PET_DROP_MAX, type PetCardView } from "../src/api.ts";
 import {
+  DESKTOP_BINDING,
+  DesktopChannel,
   echoQuote,
   historyOf,
   PET_CARD_TEXT_MAX,
@@ -29,11 +31,12 @@ async function started(echo?: (text: string) => string, echoHoldMs?: number) {
     now: () => new Date("2026-11-17T12:00:00Z"),
   });
   const fake = new FakeChannel("owner");
-  const channel = feed.wrap(fake);
+  const channel = new DesktopChannel(feed, () => {});
   const inbound: Inbound[] = [];
   await channel.start(BINDING, async (i) => {
     inbound.push(i);
   });
+  await channel.connect(fake, BINDING);
   return { feed, fake, channel, inbound, changes: () => changes };
 }
 
@@ -305,17 +308,86 @@ describe("PetFeed (ADR 0070)", () => {
     await t.channel.stop();
     expect(t.feed.connected).toBe(false);
     expect(t.feed.pending()).toEqual([]);
-    await expect(t.feed.say("在吗")).rejects.toThrow("还没连上飞书");
+    await expect(t.feed.say("在吗")).rejects.toThrow("本机助手尚未就绪");
   });
 
-  it("a late stop of the old channel leaves the new one alone", async () => {
-    const feed = new PetFeed({ changed: () => {} });
-    const old = feed.wrap(new FakeChannel("owner"));
-    await old.start(BINDING, async () => {});
-    const next = feed.wrap(new FakeChannel("owner"));
-    await next.start(BINDING, async () => {});
-    await old.stop();
+  it("keeps local cards actionable through pairing, a failed send, and disconnection", async () => {
+    const feed = new PetFeed({ changed: () => {}, echo: (text) => text });
+    const channel = new DesktopChannel(feed, () => {});
+    const events: { text: string; source: string }[] = [];
+    await channel.start(DESKTOP_BINDING, (input, source) => {
+      events.push({
+        text: input.kind === "message" ? input.text : input.action,
+        source: source ?? "channel",
+      });
+    });
+    await feed.say("local only");
+    await expect(
+      channel.send({ kind: "text", text: "requires verified account" }, "paired-owner"),
+    ).rejects.toThrow("paired chat");
+    const ask = {
+      kind: "ask" as const,
+      askId: "choice",
+      text: "Continue?",
+      options: [{ action: "yes", label: "Yes" }],
+    };
+    const ref = await channel.send(ask);
+    expect(ref.channelId).toBe("desktop");
+    const remote = new FakeChannel("paired-owner");
+    await channel.connect(remote, { ...BINDING, ownerId: "paired-owner" });
+    await remote.say("ignore", DESKTOP_BINDING.ownerId);
+    await remote.say("paired");
+    await feed.press("choice", "yes");
+    await channel.update(ref, { ...ask, final: "Yes" });
+    await channel.pin(ref);
+    expect(remote.messages).toHaveLength(0);
+    expect(events).toEqual([
+      { text: "local only", source: "local" },
+      { text: "paired", source: "channel" },
+      { text: "yes", source: "local" },
+    ]);
+    remote.send = async () => {
+      throw new Error("transport down");
+    };
+    const next = await channel.send({ kind: "text", text: "Still delivered" });
+    expect(next.channelId).toBe("desktop");
+    expect(next.id).not.toBe(ref.id);
+    expect(feed.last?.text).toBe("Still delivered");
     expect(feed.connected).toBe(true);
+    expect(channel.connected).toBe(false);
+    expect(channel.error).toBe("transport down");
+    await channel.connect();
+    await feed.say("still local");
+    expect(events.at(-1)?.source).toBe("local");
+    await channel.stop();
+  });
+
+  it("drops a late handshake and its events after a newer bot has connected", async () => {
+    const feed = new PetFeed({ changed: () => {} });
+    const channel = new DesktopChannel(feed, () => {});
+    const inbound: Inbound[] = [];
+    await channel.start(BINDING, (event) => {
+      inbound.push(event);
+    });
+    const old = new FakeChannel();
+    let finish!: () => void;
+    const start = old.start.bind(old);
+    old.start = async (binding, sink) => {
+      await new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      await start(binding, sink);
+      await old.say("stale callback");
+    };
+    const connecting = channel.connect(old, BINDING);
+    const next = new FakeChannel();
+    await channel.connect(next, BINDING);
+    finish();
+    await connecting;
+    await next.say("new bot");
+    expect(inbound.map((i) => i.kind === "message" && i.text)).toEqual(["new bot"]);
+    expect(feed.connected).toBe(true);
+    await channel.stop();
   });
 
   it("delivers petSay without waiting on a slow Feishu, and the reply carries the echo", async () => {
@@ -336,11 +408,12 @@ describe("PetFeed (ADR 0070)", () => {
       pin: fake.pin.bind(fake),
     });
     const feed = new PetFeed({ changed: () => {}, echo: (text) => `（在桌宠里说）${text}` });
-    const channel = feed.wrap(slow);
+    const channel = new DesktopChannel(feed, () => {});
     const inbound: Inbound[] = [];
     await channel.start(BINDING, async (i) => {
       inbound.push(i);
     });
+    await channel.connect(slow, BINDING);
     // Nothing goes to Feishu yet, so a slow Feishu cannot hold up the owner's message.
     await feed.say("你好");
     expect(inbound).toEqual([{ kind: "message", text: "你好", from: "owner" }]);
@@ -371,11 +444,12 @@ describe("cards in the pet (ADR 0072)", () => {
     const kept: [string, View][] = [];
     const feed = new PetFeed({ changed: () => {}, keep: (ref, view) => kept.push([ref, view]) });
     const fake = new FakeChannel("owner");
-    const channel = feed.wrap(fake);
+    const channel = new DesktopChannel(feed, () => {});
     const inbound: Inbound[] = [];
     await channel.start(BINDING, async (i) => {
       inbound.push(i);
     });
+    await channel.connect(fake, BINDING);
     await channel.send({ kind: "text", text: "好的" });
     const reportRef = await channel.send(REPORT);
     const line = (n: number) => ({
@@ -506,12 +580,14 @@ afterEach(async () => {
 });
 
 describe("E2E-PET-APPROVE (ADR 0070)", () => {
-  it("the owner allows a mass delete from the pet and the chat card closes too", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "ah-pet-"));
-    const script = join(dir, "script.yaml");
-    writeFileSync(
-      script,
-      `
+  it.each(["paired", "desktop"] as const)(
+    "finishes a waiting ACP approval from the %s conversation",
+    async (mode) => {
+      const dir = mkdtempSync(join(tmpdir(), "ah-pet-"));
+      const script = join(dir, "script.yaml");
+      writeFileSync(
+        script,
+        `
 turns:
   - - tool_call: { id: t1, title: "Run rm -rf ./*", kind: execute, command: "rm -rf ./*", status: pending }
     - request_permission:
@@ -520,40 +596,48 @@ turns:
     - message: "done"
     - end_turn: end_turn
 `,
-    );
-    const feed = new PetFeed({ changed: () => {} });
-    const fake = new FakeChannel("owner");
-    const herd = new Herd({
-      home: dir,
-      userHome: "/Users/me",
-      channel: feed.wrap(fake),
-      binding: BINDING,
-      mode: "assist",
-      locale: "en",
-      profiles: [
-        {
-          id: "mock",
-          name: "Mock",
-          command: [process.execPath, BIN, "--script", script],
-          env: {},
-          exporter: null,
-        },
-      ],
-      store: Store.open(":memory:"),
-    });
-    herds.push(herd);
-    await herd.start();
-    const run = herd.run("mock", dir, "go");
-    const card = await fake.waitFor(
-      (m: SentMessage) => m.view.kind === "item" && (m.view as ItemView).final === undefined,
-    );
-    expect(feed.pending()).toMatchObject([{ target: (card.view as ItemView).itemId }]);
-    await feed.press((card.view as ItemView).itemId, "allow");
-    const result = await run;
-    expect(result.stopReason).toBe("end_turn");
-    expect((card.view as ItemView).final).toBe("Allowed by you");
-    expect(feed.pending()).toEqual([]);
-  });
+      );
+      const feed = new PetFeed({ changed: () => {} });
+      const fake = new FakeChannel("owner");
+      const channel = new DesktopChannel(feed, () => {});
+      const herd = new Herd({
+        home: dir,
+        userHome: "/Users/me",
+        channel,
+        binding: BINDING,
+        mode: "assist",
+        locale: "en",
+        profiles: [
+          {
+            id: "mock",
+            name: "Mock",
+            command: [process.execPath, BIN, "--script", script],
+            env: {},
+            exporter: null,
+          },
+        ],
+        store: Store.open(":memory:"),
+      });
+      herds.push(herd);
+      await herd.start();
+      if (mode === "paired") await channel.connect(fake, BINDING);
+      const run = herd.run("mock", dir, "go");
+      await vi.waitFor(() => expect(feed.pending()).toHaveLength(1), { timeout: 10000 });
+      const [approval] = feed.pending();
+      if (!approval) throw new Error("Expected a pending ACP approval");
+      const target = approval.target;
+      if (mode === "desktop") {
+        // Attach and remove a remote while this real child is waiting on its original local card.
+        await channel.connect(fake, BINDING);
+        await channel.connect();
+      }
+      await feed.press(target, "allow");
+      expect((await run).stopReason).toBe("end_turn");
+      if (mode === "paired") expect(fake.ofKind("item").at(-1)?.view.final).toBe("Allowed by you");
+      else expect(fake.ofKind("item")).toHaveLength(0);
+      expect(feed.pending()).toEqual([]);
+    },
+  );
 });
 
 describe("E2E-PET-CARDS (ADR 0072)", () => {
@@ -580,10 +664,11 @@ describe("E2E-PET-CARDS (ADR 0072)", () => {
       env: {},
       exporter: null,
     });
+    const channel = new DesktopChannel(feed, () => {});
     const herd = new Herd({
       home: dir,
       userHome: "/Users/me",
-      channel: feed.wrap(fake),
+      channel,
       binding: BINDING,
       mode: "assist",
       locale: "zh-CN",
@@ -592,6 +677,7 @@ describe("E2E-PET-CARDS (ADR 0072)", () => {
     });
     herds.push(herd);
     await herd.start();
+    await channel.connect(fake, BINDING);
     await herd.run("done", dir, "修登录");
     await fake.waitFor((m: SentMessage) => m.view.kind === "report");
     const [card] = store.ownerCards();
@@ -683,10 +769,11 @@ describe("E2E-HERD-UI-CHOICES in the pet (ADR 0074)", () => {
     const fake = new FakeChannel("owner");
     const answers: string[] = [];
     let say: ((text: string) => Promise<void>) | undefined;
+    const channel = new DesktopChannel(feed, () => {});
     const herd = new Herd({
       home: dir,
       userHome: "/Users/me",
-      channel: feed.wrap(fake),
+      channel,
       binding: BINDING,
       mode: "assist",
       locale: "zh-CN",
@@ -704,6 +791,7 @@ describe("E2E-HERD-UI-CHOICES in the pet (ADR 0074)", () => {
     });
     herds.push(herd);
     await herd.start();
+    await channel.connect(fake, BINDING);
     await say?.(CHOICE_REPLY);
     const [stored] = store.ownerCards();
     expect(stored?.view).toMatchObject({ kind: "text", target: expect.stringMatching(/^ui:/) });

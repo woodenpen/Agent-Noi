@@ -252,7 +252,7 @@ export function SettingsPage() {
               </IconTile>
             }
             title="重新运行引导"
-            description="一步步绑定飞书、添加模型服务、给主管选模型"
+            description="设置称呼、选择桌宠和主管模型"
             trailing={<Button onClick={openFirstRun}>打开引导</Button>}
           />
           <Row

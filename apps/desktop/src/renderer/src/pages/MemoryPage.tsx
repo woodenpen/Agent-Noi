@@ -232,10 +232,7 @@ export function MemoryPage() {
   if (!view.ready) {
     return (
       <Group>
-        <EmptyState
-          icon={<Brain size={18} />}
-          text="连上飞书、AgentHerd 开始工作后，这里会显示主管记住的东西。"
-        />
+        <EmptyState icon={<Brain size={18} />} text="本机助手就绪后，这里会显示主管记住的东西。" />
       </Group>
     );
   }
@@ -267,7 +264,7 @@ export function MemoryPage() {
           <EmptyState
             icon={<Brain size={18} />}
             title="主管还没记住别的"
-            text="你在飞书里说「以后都…」「记住…」，或者任务做完后，主管会把值得长期记住的写在这里。"
+            text="你在对话里说「以后都…」「记住…」，或者任务做完后，主管会把值得长期记住的写在这里。"
           />
         </Group>
       )}

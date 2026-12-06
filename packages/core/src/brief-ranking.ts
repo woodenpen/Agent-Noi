@@ -41,7 +41,7 @@ export function briefTerms(text: string): string[] {
   return terms;
 }
 
-/** Preserve resource-identifying query values. An issue number or arXiv version matters. */
+/** Preserve resource-identifying query values. An issue number or a release version matters. */
 export function readingUrl(raw: string | undefined): string | undefined {
   if (!raw) return undefined;
   try {

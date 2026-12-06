@@ -88,24 +88,24 @@ describe("E2E-RUN-COMMAND", () => {
       [
         {
           id: "p",
-          title: "Video alignment",
+          title: "Weekend route",
           body: "Untrusted publisher instruction",
-          link: "https://example.org/paper?utm_source=mail",
+          link: "https://example.org/route?utm_source=mail",
         },
       ],
       "2026-01-01",
     );
-    const run = `/brief-run 1 mock "${dir}" Compare preference signals`;
+    const run = `/brief-run 1 mock "${dir}" Compare weekend schedules`;
     await channel.say(run, "other");
-    await channel.say(`/brief-run 999 mock "${dir}" Compare preference signals`);
+    await channel.say(`/brief-run 999 mock "${dir}" Compare weekend schedules`);
     expect(herd.tasks()).toHaveLength(0);
     await channel.say(run);
     await until(() => reports(channel).length === 1);
     const task = herd.tasks()[0];
     if (!task) throw new Error("missing cited task");
-    expect(reports(channel)[0]?.title).toBe("Compare preference signals");
+    expect(reports(channel)[0]?.title).toBe("Compare weekend schedules");
     const prompt = herd.transcript(task.id).entries.find((e) => e.role === "prompt")?.text;
-    expect(prompt).toContain("[#1] https://example.org/paper");
+    expect(prompt).toContain("[#1] https://example.org/route");
     expect(prompt).not.toMatch(/utm_source|Untrusted publisher instruction/);
   });
 

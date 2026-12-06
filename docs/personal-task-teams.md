@@ -18,7 +18,17 @@ Use Node 22.18+ and pnpm. After `pnpm install --frozen-lockfile`, run `pnpm noi:
 | Continue or reconcile | `/team resume ID` keeps completed steps. For an interrupted tool action, inspect its linked task. Use `/team retry ID STEP` to explicitly repeat it or `/team resolve ID STEP verified result` to supply the checked outcome, then resume. `/team forget ID` removes a saved team when it has no active lease. |
 | Use the local CLI | Replace `/team` with `node packages/cli/bin/agentherd.ts team`. Text tasks can run standalone. Executing a plan with outstanding ACP steps forwards the request to the running desktop host over its existing local socket. A connection failure does not start a second host. |
 
-The previous subscription comparator is available as `/team research ...`. Its existing ID-based start, show and resume commands still work. [Reading workflow](noi-research-team.md)
+To compare items from feeds you selected, use `/team compare help`. The general task planner works with an empty mailbox. [Subscription commands](subscriptions.md)
+
+## Try your own goal
+
+From the desktop or Feishu, enter `/team do --text` followed by a request and the facts it needs. With a local model service, the following command creates an empty temporary profile, sends your goal through the normal CLI planner and text workers, prints the plan and results, and removes the profile when it exits. Supply the model alias registered on your service. A blocked run exits unsuccessfully and includes the recorded reason.
+
+```sh
+pnpm noi:work-live http://127.0.0.1:8080/v1 MODEL --goal "I have 19 tickets and 24 guests. Tell me how many more tickets to book."
+```
+
+For work on real files, use a project step with a selected folder and worker. [File example](../scripts/noi-work-demo.ts)
 
 ## A plan that you can edit
 

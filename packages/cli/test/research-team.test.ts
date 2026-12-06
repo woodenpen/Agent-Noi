@@ -38,7 +38,7 @@ it("uses the configured chat-completions endpoint, fresh contexts and one editor
       histories.push(call.messages.length);
       sawTools ||= Boolean(call.tools?.length);
       assert.equal(req.url, "/v1/chat/completions");
-      assert.equal(call.model, "research-test");
+      assert.equal(call.model, "notice-test");
       assert.equal(call.max_tokens ?? call.max_completion_tokens, 1024);
       if (refuseSchema) {
         assert(!call.response_format);
@@ -102,26 +102,24 @@ it("uses the configured chat-completions endpoint, fresh contexts and one editor
             name: "Loopback",
             kind: "openai-compatible",
             baseUrl: `http://127.0.0.1:${addr.port}/v1`,
-            models: ["research-test"],
+            models: ["notice-test"],
           },
         ],
-        roles: { herder: { serviceId: "loopback", model: "research-test" } },
+        roles: { herder: { serviceId: "loopback", model: "notice-test" } },
       },
     });
     secretFile(dir).set(modelKeyAccount("loopback"), "fixture-only");
     const file = join(dir, "sources.xml");
     writeFileSync(
       file,
-      "<rss><channel><item><guid>a</guid><title>A</title><description>Video preference pairs come from human votes.</description><link>https://example.org/a</link></item><item><guid>b</guid><title>B</title><description>Video preference pairs come from an automatic score.</description><link>https://example.org/b</link></item></channel></rss>",
+      "<rss><channel><item><guid>a</guid><title>A</title><description>The north entrance opens at eight.</description><link>https://example.org/a</link></item><item><guid>b</guid><title>B</title><description>The south entrance opens at ten.</description><link>https://example.org/b</link></item></channel></rss>",
     );
     const output: string[] = [];
     const out = (s: string) => output.push(s);
     expect(await main(["brief", "import", "https://example.org/rss", file], out)).toBe(0);
-    expect(
-      await main(["team", "start", "--model", "1,2", "Compare video preference signals"], out),
-    ).toBe(0);
+    expect(await main(["team", "start", "--model", "1,2", "Compare entrance hours"], out)).toBe(0);
     expect(output.at(-1)).toContain("Delivery");
-    expect(output.at(-1)).toContain("loopback/research-test");
+    expect(output.at(-1)).toContain("loopback/notice-test");
     expect(roles).toEqual(["read", "read", "write", "review", "write", "review"]);
     expect(histories.every((n) => n === 2)).toBe(true);
     expect(sawTools).toBe(false);
@@ -133,10 +131,11 @@ it("uses the configured chat-completions endpoint, fresh contexts and one editor
     assert(id);
     expect(await main(["team", "resume", id], out)).toBe(0);
     expect(roles).toHaveLength(6);
+    expect(await main(["team", "list"], out)).toBe(0);
+    expect(output.at(-1)).toContain("Source comparison · Compare entrance hours");
+    expect(output.at(-1)).not.toContain("No saved task teams");
     refuseSchema = true;
-    expect(
-      await main(["team", "start", "--model", "1,2", "Compare video preference signals"], out),
-    ).toBe(0);
+    expect(await main(["team", "start", "--model", "1,2", "Compare entrance hours"], out)).toBe(0);
     expect(refused).toBeGreaterThan(0);
     expect(portable).toBe(4);
   } finally {

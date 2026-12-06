@@ -18,12 +18,12 @@ const run = (args: string[]) =>
     windowsHide: true,
   }).trim();
 try {
-  const studies = [11, 17, 10].map((id) => {
+  const selected = [11, 17, 10].map((id) => {
     const l = arrivals.find((s) => s.id === id);
     assert(l);
     return l;
   });
-  const entries = studies
+  const entries = selected
     .toReversed()
     .map(
       (s) =>
@@ -31,10 +31,10 @@ try {
     );
   const file = join(home, "feed.xml");
   writeFileSync(file, `<rss><channel>${entries.join("")}</channel></rss>`);
-  console.log("Offline demonstration • three authored feed descriptions with public paper links.");
+  console.log("Offline demonstration • two venue notices and a printer update, all synthetic.");
   console.log(run(["brief", "import", "https://demo.example/feed", file]));
-  const question = "Which preference signals guide video generation?";
-  const started = run(["team", "start", "1,2,3", question]);
+  const question = "Compare accessible entrance locations.";
+  const started = run(["team", "compare", "start", "1,2,3", question]);
   console.log(started);
   const id = /\/team show ([\da-f-]{36})/.exec(started)?.[1];
   assert(id);

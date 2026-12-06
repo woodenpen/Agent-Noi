@@ -6,7 +6,7 @@ import { arrivals, calibrationSize, cutoffs, type Reader, readers } from "./noi-
 const variants: BriefVariant[] = ["recent", "lexical", "grouped", "personal"];
 const k = 3;
 const gain = (grade: number, position: number) => (2 ** grade - 1) / Math.log2(position + 2);
-const paper = (url: string) => new URL(url).pathname.split("/").at(-1) ?? "";
+const resourceId = (url: string) => new URL(url).pathname.split("/").at(-1) ?? "";
 
 export function evaluate(reader: Reader, cutoff: number, variant: BriefVariant) {
   assert(Object.keys(reader.votes).every((id) => Number(id) <= calibrationSize));
@@ -16,7 +16,7 @@ export function evaluate(reader: Reader, cutoff: number, variant: BriefVariant) 
   const pool = history.filter((l) => l.id > calibrationSize);
   const eligible = new Set(pool.map((l) => l.id));
   const picks = rankBrief(history, reader.query, { variant, limit: k, eligible });
-  const idealResources = new Set(pool.map((l) => paper(l.link ?? "")));
+  const idealResources = new Set(pool.map((l) => resourceId(l.link ?? "")));
   const ideal = Array.from(idealResources, (id) => reader.grades[id] ?? 0)
     .sort((a, b) => b - a)
     .slice(0, k)
@@ -33,7 +33,7 @@ export function evaluate(reader: Reader, cutoff: number, variant: BriefVariant) 
         "citation must refer to an available copy of the same resource",
       );
     }
-    const id = paper(pick.link ?? "");
+    const id = resourceId(pick.link ?? "");
     if (seen.has(id)) {
       duplicates++;
       continue;
@@ -72,9 +72,9 @@ if (isEntry(process.argv[1], import.meta.url)) {
       returned: sample.reduce((n, c) => n + c.filled, 0),
     };
   });
-  const memoryReader = readers.find((r) => r.name === "Agent memory");
-  assert(memoryReader);
-  const diagnostic = evaluate({ ...memoryReader, query: "长期记忆智能体" }, 26, "personal");
+  const travelReader = readers.find((r) => r.name === "Weekend travel");
+  assert(travelReader);
+  const diagnostic = evaluate({ ...travelReader, query: "周末路线" }, arrivals.length, "personal");
   const helped = cases.filter((c) => {
     if (c.variant !== "personal") return false;
     const base = cases.find(

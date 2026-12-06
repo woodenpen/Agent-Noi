@@ -7,8 +7,8 @@ Applied ADRs: [0003](../adr/0003-herder-on-pi-agent-core.md), [0007](../adr/0007
 [0077](../adr/0077-xueqiu-danjuan-fund-holdings.md),
 [0110](../adr/0110-one-tool-catalog-and-three-entry-tools.md),
 [0112](../adr/0112-zcode-the-owners-own-account-behind-zcode-acp.md),
-[0113](../adr/0113-personal-research-brief.md),
-[0114](../adr/0114-cited-research-teams.md),
+[0113](../adr/0113-subscription-briefs.md),
+[0114](../adr/0114-source-comparisons.md),
 [0115](../adr/0115-general-personal-task-teams.md), [0116](../adr/0116-team-revisions-and-goal-follow-ups.md),
 [0117](../adr/0117-owner-recaps-of-team-deliveries.md).
 
@@ -731,7 +731,7 @@ actions follow §1 in every mode, except that in `observe` it does not act on wa
 - Both steps can be skipped. Without a Herder model, the owner uses fixed commands and the
   board; without a Reviewer model, items that no rule decides go to the owner.
 
-## Personal research briefs in Agent-Noi
+## Subscription briefs
 
 An owner can set a topic with `/brief focus <topic>`, get up to three cited extracts with
 `/brief`, inspect a source with `/brief show <letter-id>`, and vote `up`, `down` or `clear`
@@ -745,19 +745,19 @@ owner question with the same evidence, preserving their saved focus.
 `/brief handoff <id> <question>` previews the cited task prompt. In owner chat,
 `/brief-run <id> <agent> <dir> <question>` starts a normal task with that question and the
 source URL in its transcript. The user selects the worker and directory under the existing
-task rules. See [ADR 0113](../adr/0113-personal-research-brief.md).
+task rules. See [ADR 0113](../adr/0113-subscription-briefs.md).
 
-### Personal research teams
+### Compare selected sources
 
 On an owner turn the Herder can use `research_team_plan` to preview a comparison of
 two to four distinct reading letters. `research_team_recall` reads the saved runs or
-one run with its evidence. Only an explicit owner `/team start` dispatches readers,
+one run with its evidence. Only an explicit owner `/team compare start` dispatches readers,
 an editor and a reviewer. The default is a local extractive run. With `--model`, each
 role receives a separate tool-free call to the configured Herder model. Ready reader
 steps run within the per-run concurrency limit. Editing waits for all cards. A review
 can request one rewrite. The owner sees the quote, link, coverage and any failed step.
 Stored runs can be inspected, resumed and forgotten across restarts.
-See [ADR 0114](../adr/0114-cited-research-teams.md) and the [team guide](../noi-research-team.md).
+See [ADR 0114](../adr/0114-source-comparisons.md) and the [subscription guide](../subscriptions.md).
 
 ### General personal task teams
 

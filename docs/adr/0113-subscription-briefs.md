@@ -1,10 +1,10 @@
-# ADR 0113 — Personal research briefs
+# ADR 0113 — Subscription briefs
 
 Accepted in Agent-Noi on 2026-12-06. Builds on the existing owner command and task paths. [Mailbox decision](0099-a-mailbox-for-the-herder.md)
 
 ## Context
 
-A researcher may subscribe to a lab, a weekly digest and Hacker News. The inbox can bring the same paper three times, in between papers from an unrelated field. The upstream mailbox already owns sources, polling, filing and morning delivery. It has enough information to produce a short, inspectable reading list.
+Several feeds can link to the same announcement. An owner who follows a topic wants the original update and its sources in one place. The upstream mailbox already owns sources, polling, filing and morning delivery. It has enough information to produce a short, inspectable reading list.
 
 ## Decision
 
@@ -16,4 +16,4 @@ The natural-language agent can request three extracts during an owner turn. The 
 
 ## Consequences
 
-The CLI works offline with a feed snapshot and each recommendation is reproducible from the same store. Word overlap misses cross-language intent and synonyms; URL identity misses mirrors, redirects and some paper-version variants. Source feedback can reward an entire feed after a vote on one item. The retained record limit bounds history. The replay and these limitations are documented in the [reading brief guide](../noi-reading-brief.md).
+The CLI works offline with a feed snapshot and each recommendation is reproducible from the same store. Word overlap misses cross-language intent and synonyms; URL identity misses mirrors, redirects and some versioned resource URLs. Source feedback can reward an entire feed after a vote on one item. The retained record limit bounds history. The replay and these limitations are documented in the [reading brief guide](../subscriptions.md).

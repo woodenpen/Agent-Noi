@@ -27,6 +27,7 @@ import {
   toStoredItem,
 } from "./store-rows.ts";
 import {
+  BRIEF_VOTE_SQL,
   HERDER_LOG_TABLE_SQL,
   HERDER_REQUESTS_V16_SQL,
   HERDER_TABLES_SQL,
@@ -618,6 +619,11 @@ export class Store {
     return row === undefined ? undefined : (JSON.parse(row.value_json as string) as T);
   }
 
+  /** Scrub owner-facing or persisted brief text with the same secrets as decision traces. */
+  redactBrief(text: string): string {
+    return redact(text, this.secrets);
+  }
+
   setState(key: string, value: unknown, at?: Date): void {
     this.stmtSetState.run(key, JSON.stringify(value), (at ?? new Date()).toISOString());
   }
@@ -769,6 +775,11 @@ export class Store {
         }
         moveWatchesIntoMailbox(this.db, new Date().toISOString());
         this.db.prepare("UPDATE schema_version SET version = ?").run(19);
+      }
+      if (version < 20) {
+        const columns = this.db.prepare("PRAGMA table_info(mailbox_letters)").all();
+        if (!columns.some((column) => column.name === "noi_vote")) this.db.exec(BRIEF_VOTE_SQL);
+        this.db.prepare("UPDATE schema_version SET version = ?").run(20);
       }
     }
   }

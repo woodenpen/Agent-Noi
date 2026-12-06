@@ -136,3 +136,17 @@ the window behind the pet. The `pet-dock-controls` fixture also checks Miku's
 tilted frame: on each side between 75 and 85 percent of sampled points inside the
 figure box hit the pet and the rest pass through. macOS visual verification
 remains pending.
+
+### E2E-NOI-BRIEF — From subscriptions to a cited research task
+
+Given a saved topic and incoming subscription letters, the owner receives evidence IDs and
+links in a requested brief. Their vote changes the next brief. The morning digest retains
+other actionable letters. The owner can start a worker with one cited item and a question.
+The report has the owner's question as its title and the transcript contains the source
+link. An unknown ID or an inbound message from someone else starts no worker.
+
+The fake channel, real core and mock worker exercise this path in
+[mailbox](../../packages/core/test/e2e/mailbox.e2e.test.ts) and
+[relay](../../packages/core/test/e2e/relay.e2e.test.ts). The
+[tool test](../../packages/herder/test/mailbox.test.ts) checks the owner's conversational
+retrieval and the boundary on a letter-triggered turn.

@@ -726,3 +726,19 @@ actions follow §1 in every mode, except that in `observe` it does not act on wa
   provider.
 - Both steps can be skipped. Without a Herder model, the owner uses fixed commands and the
   board; without a Reviewer model, items that no rule decides go to the owner.
+
+## Personal research briefs in Agent-Noi
+
+An owner can set a topic with `/brief focus <topic>`, get up to three cited extracts with
+`/brief`, inspect a source with `/brief show <letter-id>`, and vote `up`, `down` or `clear`
+on a retained reading letter. `/brief settings` shows the topic and votes. `/brief clear`
+clears the topic. The CLI accepts the same operations without the slash and can import a
+local RSS or Atom snapshot. Eligible sources are RSS, repository subscriptions and Hacker News.
+In the daily digest, the reading order can prioritize a subset of already scheduled letters.
+The digest keeps its other groups. The conversational tool `research_brief` answers a one-off
+owner question with the same evidence, preserving their saved focus.
+
+`/brief handoff <id> <question>` previews the cited task prompt. In owner chat,
+`/brief-run <id> <agent> <dir> <question>` starts a normal task with that question and the
+source URL in its transcript. The user selects the worker and directory under the existing
+task rules. See [ADR 0113](../adr/0113-personal-research-brief.md).

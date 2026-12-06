@@ -3,7 +3,9 @@
 // 0100 every watch and schedule is a source too: GitHub work for the owner, mail, notices on
 // 小红书/知乎, and timers.
 
+import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
+import type { ReadingLetter } from "./brief-ranking.ts";
 
 /** Kinds of source AgentHerd knows how to check. */
 export const MAILBOX_KINDS = [
@@ -152,6 +154,8 @@ function toLetter(r: Row): StoredLetter {
 
 const SOURCE_SELECT = `SELECT s.*, (SELECT COUNT(*) FROM mailbox_letters l WHERE l.source_id = s.id) AS letters
 FROM mailbox_sources s`;
+
+const READING_KINDS = "('rss', 'github', 'hn')";
 
 export class MailboxStore {
   private readonly db: DatabaseSync;
@@ -314,6 +318,44 @@ export class MailboxStore {
     return kept;
   }
 
+  /** Importing a snapshot makes it readable without sending old entries as new alerts. */
+  importReadingFeed(url: string, letters: readonly Letter[], at: string): number {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const existing = this.sources().find((s) => s.kind === "rss" && s.config.url === url);
+      const id =
+        existing?.id ?? `noi-${createHash("sha256").update(url).digest("hex").slice(0, 24)}`;
+      if (!existing)
+        this.addSource({
+          id,
+          kind: "rss",
+          name: new URL(url).host,
+          note: "",
+          config: { url },
+          everyMinutes: 60,
+          paused: true,
+          by: "owner",
+          act: "sort",
+          trials: 0,
+          createdAt: at,
+          started: false,
+          fails: 0,
+          letters: 0,
+        });
+      const kept = this.addLetters(id, letters.toReversed(), at);
+      this.markSent(
+        kept.map((l) => l.id),
+        at,
+      );
+      for (const l of kept) this.file(l.id, "noted", "Owner imported this feed for reading.", at);
+      this.db.exec("COMMIT");
+      return kept.length;
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
   /** Letters not yet given to the Herder, oldest first. */
   unsent(limit: number): StoredLetter[] {
     return (
@@ -341,6 +383,36 @@ export class MailboxStore {
       | Row
       | undefined;
     return r === undefined ? undefined : toLetter(r);
+  }
+
+  /** Retention and source deletion also apply to feedback, which lives on the letter. */
+  readingLetters(): ReadingLetter[] {
+    const rows = this.db
+      .prepare(
+        `SELECT l.id, l.source_id, s.name, l.title, l.body, l.link, l.noi_vote
+       FROM mailbox_letters l JOIN mailbox_sources s ON s.id = l.source_id
+       WHERE s.kind IN ${READING_KINDS} ORDER BY l.id DESC LIMIT ?`,
+      )
+      .all(LETTERS_KEEP);
+    return rows.map((r) => ({
+      id: Number(r.id),
+      sourceId: String(r.source_id),
+      sourceName: String(r.name),
+      title: String(r.title),
+      body: String(r.body),
+      vote: Number(r.noi_vote),
+      ...(typeof r.link === "string" ? { link: r.link } : {}),
+    }));
+  }
+
+  rateReading(id: number, vote: -1 | 0 | 1): boolean {
+    const result = this.db
+      .prepare(
+        `UPDATE mailbox_letters SET noi_vote = ? WHERE id = ? AND source_id IN
+       (SELECT id FROM mailbox_sources WHERE kind IN ${READING_KINDS})`,
+      )
+      .run(vote, id);
+    return Number(result.changes) > 0;
   }
 
   /** Letters kept for the digest and not yet in one, oldest first. */

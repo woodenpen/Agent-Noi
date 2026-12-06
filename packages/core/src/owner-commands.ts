@@ -20,6 +20,7 @@ import { HERDER_RETRY_TARGET } from "./herder-port.ts";
 import { DEFAULT_TIMEOUT_MINUTES, type OwnerInputSource } from "./inbox.ts";
 import { MAILBOX_TARGET } from "./mailbox.ts";
 import { forgetMemory, memoryListText, restoreMemory } from "./memory-commands.ts";
+import { briefCommand, readingHandoff } from "./reading-brief.ts";
 import type { Relay } from "./relay.ts";
 import { WORKSPACE_TARGET } from "./task-runner.ts";
 import type { Task } from "./tasks.ts";
@@ -263,6 +264,17 @@ export class OwnerCommands {
       case "run":
         await this.runCommand(command.agent, command.dir, command.text, images);
         return;
+      case "brief-run": {
+        const packet = readingHandoff(
+          ctx.store,
+          command.id,
+          command.text,
+          ctx.opts.locale ?? "zh-CN",
+        );
+        if (!packet.ok) await say(ctx, packet.text);
+        else await this.runCommand(command.agent, command.dir, command.text, images, packet.text);
+        return;
+      }
       case "relay": {
         const matches = this.findTasks(command.query);
         if (matches.length === 1 && matches[0] !== undefined) {
@@ -292,6 +304,9 @@ export class OwnerCommands {
         return;
       case "memory":
         await say(ctx, memoryListText(ctx.store.memory, command.query, ctx.texts));
+        return;
+      case "brief":
+        await say(ctx, briefCommand(ctx.store, command.input, ctx.opts.locale ?? "zh-CN").text);
         return;
       case "forget":
         await say(ctx, forgetMemory(ctx.store.memory, command.target, ctx.texts));
@@ -352,6 +367,7 @@ export class OwnerCommands {
     dir: string,
     text: string,
     images: OwnerImage[],
+    prompt: string = text,
   ): Promise<void> {
     const { ctx } = this;
     const { profiles, userHome } = ctx.opts;
@@ -371,7 +387,7 @@ export class OwnerCommands {
     }
     await say(ctx, ctx.texts.runAccepted(taskTitle(text)));
     try {
-      const { turn } = await this.tasks.startTask(agent, cwd, text, text, undefined, images);
+      const { turn } = await this.tasks.startTask(agent, cwd, text, prompt, undefined, images);
       turn.catch(() => {});
     } catch {
       // startTask already sent a report.

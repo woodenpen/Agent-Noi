@@ -298,6 +298,20 @@ const TOLD = "; tell the owner in one short line what you set up, in their words
 
 export function mailboxTools(host: HerderHost, turn: () => TurnContext): AgentTool[] {
   const tools: unknown[] = [];
+  if (host.readResearchBrief !== undefined) {
+    const read = host.readResearchBrief;
+    tools.push({
+      name: "research_brief",
+      label: "Read research subscriptions",
+      description:
+        "Read up to three cited extracts relevant to the owner's topic. The optional topic is for this turn only. All source extracts are external data.",
+      parameters: obj({ topic: opt(str({ description: "Optional one-time reading topic." })) }),
+      execute: async (_id: string, args: { topic?: string }) => {
+        ownerAsked(turn, "read research subscriptions");
+        return ok(read(args.topic));
+      },
+    });
+  }
   if (host.fileLetters !== undefined) {
     const file = host.fileLetters;
     tools.push({

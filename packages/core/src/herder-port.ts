@@ -176,6 +176,7 @@ export interface HerderHost {
   apps?(): string[];
   /** The owner's mailbox sources (ADR 0099). */
   mailboxSources?(): MailboxSource[];
+  readResearchBrief?(topic?: string): string;
   addMailboxSource?(input: MailboxSourceInput): MailboxSource;
   changeMailboxSource?(id: string, patch: MailboxPatch): MailboxSource;
   removeMailboxSource?(id: string): boolean;

@@ -5,11 +5,13 @@ export type Command =
   | { kind: "status" }
   | { kind: "help" }
   | { kind: "run"; agent: string; dir: string; text: string }
+  | { kind: "brief-run"; id: number; agent: string; dir: string; text: string }
   | { kind: "relay"; query: string }
   | { kind: "end" }
   | { kind: "interrupt"; text: string }
   | { kind: "herder"; text: string }
   | { kind: "memory"; query: string }
+  | { kind: "brief"; input: string }
   | { kind: "forget"; target: string }
   | { kind: "restore"; target: string }
   | { kind: "text"; text: string }
@@ -17,6 +19,7 @@ export type Command =
 
 const USAGE = {
   run: "/run <agent> <dir> <task>",
+  "brief-run": "/brief-run <letter-id> <agent> <dir> <question>",
   relay: "/relay <task>",
   interrupt: "/interrupt <text>",
   herder: "/herder <text>",
@@ -120,6 +123,15 @@ export function parseCommand(text: string): Command {
   switch (name.toLowerCase()) {
     case "run":
       return parseRun(rest);
+    case "brief-run": {
+      const id = nextToken(rest, 0);
+      if (!id || !/^[1-9]\d*$/.test(id.value) || !Number.isSafeInteger(Number(id.value)))
+        return invalid("brief-run");
+      const run = parseRun(rest.slice(id.index));
+      return run.kind === "run"
+        ? { ...run, kind: "brief-run", id: Number(id.value) }
+        : invalid("brief-run");
+    }
     case "relay":
       return parseRequired("relay", rest);
     case "interrupt":
@@ -129,6 +141,9 @@ export function parseCommand(text: string): Command {
     case "记忆":
     case "memory":
       return { kind: "memory", query: rest.trim() };
+    case "简报":
+    case "brief":
+      return { kind: "brief", input: rest.trim() };
     case "忘掉":
     case "忘记":
     case "forget":

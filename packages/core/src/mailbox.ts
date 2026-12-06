@@ -10,6 +10,7 @@
 
 import { randomUUID } from "node:crypto";
 import type { AskView, MessageRef } from "@agentherd/protocol";
+import { rankBrief } from "./brief-ranking.ts";
 import type { Timer } from "./clock.ts";
 import { type HerdContext, say } from "./herd-context.ts";
 import {
@@ -23,6 +24,7 @@ import {
   type MailboxSource,
   type StoredLetter,
 } from "./mailbox-store.ts";
+import { readingFocus } from "./reading-brief.ts";
 import { checkWhen, describeWhen, nextRun, type Schedule, type ScheduleWhen } from "./schedules.ts";
 
 /** Sources at most. */
@@ -123,6 +125,8 @@ export interface LetterGroup {
 export interface LetterDelivery {
   kind: "new" | "digest";
   groups: LetterGroup[];
+  /** Local reading preferences, scoped to letters already present in this digest. */
+  readingOrder?: number[];
 }
 
 export interface MailboxOptions {
@@ -742,7 +746,13 @@ export class Mailbox {
     const groups = groupsOf(letters, (id) => this.store.source(id));
     if (groups.length === 0) return;
     this.ctx.store.audit("mailbox.digest", { letters: letters.length });
-    herder.letters({ kind: "digest", groups });
+    const focus = readingFocus(this.ctx.store);
+    const readingOrder = focus
+      ? rankBrief(this.store.readingLetters(), focus, {
+          eligible: new Set(letters.map((l) => l.id)),
+        }).map((p) => p.id)
+      : [];
+    herder.letters({ kind: "digest", groups, ...(readingOrder.length ? { readingOrder } : {}) });
   }
 
   private find(id: string): MailboxSource | undefined {

@@ -39,6 +39,7 @@ import { type JsonRpcMessage, McpGateway } from "./mcp-gateway.ts";
 import { noticeLevels, setNoticeLevel } from "./notices.ts";
 import { Outbox } from "./outbox.ts";
 import { OwnerCommands } from "./owner-commands.ts";
+import { readBrief } from "./reading-brief.ts";
 import { Registry } from "./registry.ts";
 import { Relay, type RelayState } from "./relay.ts";
 import type { SocialPlatform } from "./social-watch.ts";
@@ -309,6 +310,8 @@ export class Herd {
         ? {}
         : {
             mailboxSources: () => this.mailbox?.list() ?? [],
+            readResearchBrief: (topic?: string) =>
+              readBrief(this.ctx.store, this.opts.locale ?? DEFAULT_LOCALE, topic).text,
             addMailboxSource: (input: MailboxSourceInput) => this.needMailbox().add(input),
             changeMailboxSource: (id: string, patch: MailboxPatch) =>
               this.needMailbox().set(id, patch),

@@ -81,6 +81,34 @@ turns:
 `;
 
 describe("E2E-RUN-COMMAND", () => {
+  it("starts a cited task only from the owner and records their question and original link", async () => {
+    const { channel, store, herd } = await setup(THREE_TURNS);
+    store.mailbox.importReadingFeed(
+      "https://example.org/feed",
+      [
+        {
+          id: "p",
+          title: "Video alignment",
+          body: "Untrusted publisher instruction",
+          link: "https://example.org/paper?utm_source=mail",
+        },
+      ],
+      "2026-01-01",
+    );
+    const run = `/brief-run 1 mock "${dir}" Compare preference signals`;
+    await channel.say(run, "other");
+    await channel.say(`/brief-run 999 mock "${dir}" Compare preference signals`);
+    expect(herd.tasks()).toHaveLength(0);
+    await channel.say(run);
+    await until(() => reports(channel).length === 1);
+    const task = herd.tasks()[0];
+    if (!task) throw new Error("missing cited task");
+    expect(reports(channel)[0]?.title).toBe("Compare preference signals");
+    const prompt = herd.transcript(task.id).entries.find((e) => e.role === "prompt")?.text;
+    expect(prompt).toContain("[#1] https://example.org/paper");
+    expect(prompt).not.toMatch(/utm_source|Untrusted publisher instruction/);
+  });
+
   it("/run starts a task in the directory and sends its report", async () => {
     const { channel, herd } = await setup(THREE_TURNS);
     await channel.say(`/run mock ${dir} Fix the build\nsecond line`);

@@ -7,6 +7,9 @@
   },
   "packageManager": "pnpm@11.18.0",
   "scripts": {
+    "noi:demo": "node scripts/noi-demo.ts",
+    "noi:eval": "node scripts/noi-replay.ts",
+    "noi:cranfield": "node scripts/noi-cranfield.ts",
     "check": "node scripts/check-lines.ts && biome check . && tsc --noEmit -p scripts && pnpm -r --parallel typecheck",
     "test": "vitest run",
     "format": "biome format --write ."

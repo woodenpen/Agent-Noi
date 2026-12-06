@@ -45,12 +45,13 @@ const delivery: LetterDelivery = {
   ],
 };
 
-function setup() {
+function setup(read?: (query?: string) => string) {
   const registration = registerFauxProvider();
   faux.push(registration);
   const filed: { id: number; fate: string; why: string }[] = [];
   const sources: MailboxSource[] = [];
   const { host, rec } = fakeHost({ mailbox: sources });
+  if (read) host.readResearchBrief = read;
   host.fileLetters = (items) => {
     filed.push(...items);
     return items.filter((i) => i.id > 100).map((i) => i.id);
@@ -65,6 +66,39 @@ function setup() {
 }
 
 describe("letters in the Herder (ADR 0099)", () => {
+  it("offers a read-only cited brief to an owner turn and refuses the same tool on incoming letters", async () => {
+    const queries: (string | undefined)[] = [];
+    const {
+      herder,
+      faux: f,
+      rec,
+    } = setup((q) => {
+      queries.push(q);
+      return "[#9] VideoDPO https://arxiv.org/abs/2412.14167";
+    });
+    const access = () =>
+      fauxAssistantMessage([fauxToolCall("research_brief", { topic: "video" })], {
+        stopReason: "toolUse",
+      });
+    f.setResponses([
+      access(),
+      fauxAssistantMessage("VideoDPO [#9]"),
+      access(),
+      fauxAssistantMessage("[quiet]"),
+    ]);
+    herder.ownerMessage("What should I read about video?");
+    await herder.idle();
+    herder.letters(delivery);
+    await herder.idle();
+    expect(queries).toEqual(["video"]);
+    expect(rec.started).toEqual([]);
+    expect(rec.said).toContain("VideoDPO [#9]");
+    expect(lettersPrompt({ ...delivery, kind: "digest", readingOrder: [12] })).toContain(
+      "Personal reading priority (letter IDs): 12",
+    );
+    await herder.stop();
+  });
+
   it("quotes letters as other people's words with the owner's note and asks for each to be filed", () => {
     const text = lettersPrompt(delivery);
     expect(text).toContain("[Letters, not from the owner]");

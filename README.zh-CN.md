@@ -1,3 +1,19 @@
+# Agent-Noi
+
+给它一个研究方向，例如 `video preference generation`，Agent-Noi 会从订阅中挑出最多三条值得读的材料。每条都能回到原文。同一篇论文被多次转载时，共用一个推荐位。你可以给来信打分，也可以选一条，带上自己的问题发起研究任务。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm noi:demo
+pnpm noi:eval
+```
+
+运行环境为 Node 22.18+ 和 pnpm。演示自带数据，在临时 SQLite 数据库中运行，无需模型账号。使用自己的订阅时，运行 `node packages/cli/bin/agentherd.ts brief import <订阅地址> <本地XML文件>`，然后用 `brief focus <主题>` 设置关注方向。使用方法、实验数据和开源调研见[研究简报指南](docs/noi-reading-brief.md)。[English](README.md)
+
+## AgentHerd 基座
+
+下方介绍的桌宠、信箱和任务运行时来自 [zszz3/AgentHerd](https://github.com/zszz3/AgentHerd/tree/2ba3ddb69380b623eeaebf5a7c7aa2c5c8fd305c)。
+
 <div align="center">
 
 <img src="docs/images/hero.zh-CN.webp" alt="AgentHerd：跟桌宠说一句，Agent 在你的电脑上做完" width="100%">

@@ -8,6 +8,7 @@ export {
   Board,
   boardView,
 } from "./board.ts";
+export { readingUrl } from "./brief-ranking.ts";
 export type { Clock, Timer } from "./clock.ts";
 export { FakeClock, systemClock } from "./clock.ts";
 export type { Command } from "./commands.ts";
@@ -222,6 +223,7 @@ export {
 } from "./owner-text.ts";
 export type { PipelineContext, PipelineResult } from "./pipeline.ts";
 export { decide, LEAVES_MAC, PR_TURN } from "./pipeline.ts";
+export { briefCommand } from "./reading-brief.ts";
 export type { SessionListener } from "./registry.ts";
 export { Registry } from "./registry.ts";
 export type { ReportBody, ReportBodyOptions, SummaryAnswer } from "./report.ts";

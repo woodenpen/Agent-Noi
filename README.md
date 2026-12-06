@@ -1,3 +1,19 @@
+# Agent-Noi
+
+Agent-Noi turns research subscriptions into a personal reading brief. Set a topic such as `video preference generation`, open the evidence behind each result, rate a source through a letter, and hand one citation to a research task with your own question.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm noi:demo
+pnpm noi:eval
+```
+
+The demo runs the CLI against an isolated SQLite database and ships its data. Node 22.18+ and pnpm are required. For your own feeds, workflow examples, benchmark results and design comparisons, see the [reading brief guide](docs/noi-reading-brief.md). [中文](README.zh-CN.md)
+
+## AgentHerd foundation
+
+The desktop pet, mailbox and task runtime below come from [zszz3/AgentHerd](https://github.com/zszz3/AgentHerd/tree/2ba3ddb69380b623eeaebf5a7c7aa2c5c8fd305c).
+
 <div align="center">
 
 <img src="docs/images/hero.webp" alt="AgentHerd: tell the pet, agents do the work on your computer" width="100%">

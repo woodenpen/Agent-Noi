@@ -11,6 +11,7 @@ import { approveAppCalls, blockDeniedOfficePreflight } from "./app-calls.ts";
 import { Board } from "./board.ts";
 import { type Clock, systemClock } from "./clock.ts";
 import { GitHubWatch } from "./github-watch.ts";
+import { bindGoalSource, GOAL_TARGET } from "./goal-followups.ts";
 import {
   allTasks,
   type Following,
@@ -39,17 +40,22 @@ import { type JsonRpcMessage, McpGateway } from "./mcp-gateway.ts";
 import { noticeLevels, setNoticeLevel } from "./notices.ts";
 import { Outbox } from "./outbox.ts";
 import { OwnerCommands } from "./owner-commands.ts";
+import { readBrief } from "./reading-brief.ts";
 import { Registry } from "./registry.ts";
 import { Relay, type RelayState } from "./relay.ts";
+import { previewTeamPlan, recallResearchTeam } from "./research-team-command.ts";
 import type { SocialPlatform } from "./social-watch.ts";
 import { SourceHealth, type SourceState } from "./source-health.ts";
 import { OWNER_CARDS_KEEP, Store, type TranscriptEntry } from "./store.ts";
 import { applyReport, onAlarm, restage } from "./task-report.ts";
 import { TaskRunner, unfinished } from "./task-runner.ts";
 import type { Task } from "./tasks.ts";
+import { describeWork, listWork } from "./team-command.ts";
 import { type CoreTexts, coreTexts } from "./texts.ts";
 import { WaitWatch } from "./waiting.ts";
 import { Watchdog } from "./watchdog.ts";
+import { createWorkPlan } from "./work-plan.ts";
+import { reviseWork } from "./work-revision.ts";
 import { Workspaces } from "./workspace.ts";
 
 export type {
@@ -161,6 +167,8 @@ export class Herd {
       // A 「重试」 card is kept with the owner's cards when it goes out, so it can be closed later.
       outbox: new Outbox(opts.channel, this.store, this.clock, (view, ref) => {
         if (isHerderAlert(view)) this.store.putOwnerCard(`${ref.channelId}:${ref.id}`, view);
+        if (view.kind === "ask" && view.askId.startsWith(GOAL_TARGET))
+          this.store.goalWatches.recordRef(Number(view.askId.slice(GOAL_TARGET.length)), ref);
       }),
       workspaces: new Workspaces(opts.home),
       sources: new SourceHealth(() => this.ctx, opts.sourceDownMinutes),
@@ -268,6 +276,38 @@ export class Herd {
           ...(p.ownModels === true ? { ownModels: true } : {}),
         })),
       tasks: () => this.tasks(),
+      planWork: (definition) => createWorkPlan(this.store, definition).id,
+      reviseWork: (id, key, text) =>
+        describeWork(reviseWork(this.store, id, key, { text }), this.opts.locale ?? DEFAULT_LOCALE),
+      followWork: (id, source, on) => bindGoalSource(this.store, id, source, on).name,
+      readWork: (id, key) => {
+        const locale = this.opts.locale ?? DEFAULT_LOCALE;
+        if (!id) return listWork(this.store, locale);
+        const r = this.store.workTeams.get(id);
+        if (!r) throw new Error("Unknown team.");
+        return describeWork(r, locale, key);
+      },
+      launchWork: (id, dir, profile, assignments) => {
+        const plan = this.store.workTeams.get(id);
+        if (!plan) throw new Error("Unknown team.");
+        if (
+          !dir &&
+          !plan.settings?.dir &&
+          plan.steps.some((s) => s.mode === "project" && s.state !== "done")
+        )
+          throw new Error("Select the project folder for this task.");
+        const command = [
+          "run",
+          id,
+          ...(profile ? ["--agent", profile] : []),
+          ...Object.entries(assignments ?? {}).flatMap(([key, name]) => [
+            "--assign",
+            `${key}=${name}`,
+          ]),
+          ...(dir ? ["--dir", dir] : []),
+        ].join(" ");
+        void this.owner.runTeam(command).catch(() => {});
+      },
       taskProfileId: (taskId) => this.ctx.following.get(taskId)?.profile.id,
       openTasks: () => this.openTasks(),
       transcript: (taskId) => this.store.transcript(taskId),
@@ -309,6 +349,12 @@ export class Herd {
         ? {}
         : {
             mailboxSources: () => this.mailbox?.list() ?? [],
+            readResearchBrief: (topic?: string) =>
+              readBrief(this.ctx.store, this.opts.locale ?? DEFAULT_LOCALE, topic).text,
+            planResearchTeam: (ids: number[], q: string) =>
+              previewTeamPlan(this.ctx.store, ids, q, this.opts.locale ?? DEFAULT_LOCALE),
+            recallResearchTeam: (id?: string) =>
+              recallResearchTeam(this.ctx.store, this.opts.locale ?? DEFAULT_LOCALE, id),
             addMailboxSource: (input: MailboxSourceInput) => this.needMailbox().add(input),
             changeMailboxSource: (id: string, patch: MailboxPatch) =>
               this.needMailbox().set(id, patch),
@@ -427,6 +473,7 @@ export class Herd {
     // A 「重试」 card from the last run waits on nothing: what it held is taken up again below.
     void this.closeHerderAlerts("stale");
     // What the last run could not send goes out now.
+    this.mailbox?.goalFollowups.prune();
     this.ctx.outbox.start();
     this.github?.start();
     this.mailbox?.start();
@@ -671,6 +718,8 @@ export class Herd {
 
   async stop(): Promise<void> {
     this.runner.stopDispatch();
+    const mailboxStopped = this.mailbox?.stop();
+    await this.owner.stopTeams();
     await this.herder?.stop();
     this.board.stop();
     this.ctx.watchdog.stop();
@@ -692,7 +741,7 @@ export class Herd {
     await this.ctx.inbox.stop();
     this.ctx.outbox.stop();
     this.github?.stop();
-    this.mailbox?.stop();
+    await mailboxStopped;
     this.waits.stop();
     if (this.started) await this.opts.channel.stop();
     this.store.audit("herd.stopped", {});

@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import type { Decision, Item, MessageRef, Rule, View } from "@agentherd/protocol";
 import { redact } from "@agentherd/rules";
 import { headTail } from "./cut-text.ts";
+import { GOAL_WATCH_SQL, GoalWatchStore } from "./goal-watch-store.ts";
 import type {
   HerderEventRecord,
   HerderFoldRecord,
@@ -15,6 +16,8 @@ import type {
 import { HERDER_REQUESTS_READ_MAX, HerderStore } from "./herder-store.ts";
 import { MailboxStore, moveWatchesIntoMailbox } from "./mailbox-store.ts";
 import { ftsQuery, MEMORY_TABLES_SQL, MemoryStore } from "./memory-store.ts";
+import { ResearchTeamStore, TEAM_TABLE_SQL } from "./research-team-store.ts";
+import { RunStore, runTableSql } from "./run-store.ts";
 import {
   type AuditRow,
   type DecisionRow,
@@ -27,6 +30,7 @@ import {
   toStoredItem,
 } from "./store-rows.ts";
 import {
+  BRIEF_VOTE_SQL,
   HERDER_LOG_TABLE_SQL,
   HERDER_REQUESTS_V16_SQL,
   HERDER_TABLES_SQL,
@@ -34,6 +38,7 @@ import {
   INTAKE_WATCHES_TABLE_SQL,
   LATEST_SCHEMA_VERSION,
   LEGACY_HERDER_STATE_KEY,
+  LIVE_LETTER_SQL,
   MAIL_WATCHES_TABLE_SQL,
   MAILBOX_TABLES_SQL,
   MAILBOX_V19_COLUMNS,
@@ -50,6 +55,7 @@ import {
   TRANSCRIPT_TABLE_SQL,
 } from "./store-schema.ts";
 import type { Task } from "./tasks.ts";
+import type { WorkRun } from "./work-plan.ts";
 import type { TaskWorkspace } from "./workspace.ts";
 
 export type { AuditRow, DecisionRow, SessionRow, StoredItem } from "./store-rows.ts";
@@ -83,6 +89,9 @@ export class Store {
   readonly herder: HerderStore;
   /** The Herder's mailbox (ADR 0099). */
   readonly mailbox: MailboxStore;
+  readonly researchTeams: ResearchTeamStore;
+  readonly workTeams: RunStore<WorkRun>;
+  readonly goalWatches: GoalWatchStore;
 
   private readonly stmtUpsertSession: StatementSync;
   private readonly stmtGetSession: StatementSync;
@@ -127,6 +136,9 @@ export class Store {
     this.memory = new MemoryStore(this.db, this.secrets);
     this.herder = new HerderStore(this.db);
     this.mailbox = new MailboxStore(this.db);
+    this.researchTeams = new ResearchTeamStore(this.db);
+    this.workTeams = new RunStore(this.db, "noi_work_teams");
+    this.goalWatches = new GoalWatchStore(this.db);
     this.stmtUpsertSession = this.db.prepare(
       "INSERT OR REPLACE INTO sessions(id, profile_id, cwd, state, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
     );
@@ -618,6 +630,11 @@ export class Store {
     return row === undefined ? undefined : (JSON.parse(row.value_json as string) as T);
   }
 
+  /** Scrub owner-facing or persisted brief text with the same secrets as decision traces. */
+  redactBrief(text: string): string {
+    return redact(text, this.secrets);
+  }
+
   setState(key: string, value: unknown, at?: Date): void {
     this.stmtSetState.run(key, JSON.stringify(value), (at ?? new Date()).toISOString());
   }
@@ -769,6 +786,29 @@ export class Store {
         }
         moveWatchesIntoMailbox(this.db, new Date().toISOString());
         this.db.prepare("UPDATE schema_version SET version = ?").run(19);
+      }
+      if (version < 20) {
+        const columns = this.db.prepare("PRAGMA table_info(mailbox_letters)").all();
+        if (!columns.some((column) => column.name === "noi_vote")) this.db.exec(BRIEF_VOTE_SQL);
+        this.db.prepare("UPDATE schema_version SET version = ?").run(20);
+      }
+      if (version < 21) {
+        this.db.exec(TEAM_TABLE_SQL);
+        this.db.prepare("UPDATE schema_version SET version = ?").run(21);
+      }
+      if (version < 22) {
+        this.db.exec(runTableSql("noi_work_teams"));
+        this.db.prepare("UPDATE schema_version SET version = ?").run(22);
+      }
+      if (version < 23) {
+        if (
+          !this.db
+            .prepare("SELECT name FROM pragma_table_info('mailbox_letters') WHERE name='noi_live'")
+            .get()
+        )
+          this.db.exec(LIVE_LETTER_SQL);
+        this.db.exec(GOAL_WATCH_SQL);
+        this.db.prepare("UPDATE schema_version SET version = ?").run(23);
       }
     }
   }

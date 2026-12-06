@@ -136,3 +136,49 @@ the window behind the pet. The `pet-dock-controls` fixture also checks Miku's
 tilted frame: on each side between 75 and 85 percent of sampled points inside the
 figure box hit the pet and the rest pass through. macOS visual verification
 remains pending.
+
+### E2E-NOI-BRIEF — From subscriptions to a cited research task
+
+Given a saved topic and incoming subscription letters, the owner receives evidence IDs and
+links in a requested brief. Their vote changes the next brief. The morning digest retains
+other actionable letters. The owner can start a worker with one cited item and a question.
+The report has the owner's question as its title and the transcript contains the source
+link. An unknown ID or an inbound message from someone else starts no worker.
+
+The fake channel, real core and mock worker exercise this path in
+[mailbox](../../packages/core/test/e2e/mailbox.e2e.test.ts) and
+[relay](../../packages/core/test/e2e/relay.e2e.test.ts). The
+[tool test](../../packages/herder/test/mailbox.test.ts) checks the owner's conversational
+retrieval and the boundary on a letter-triggered turn.
+
+### E2E-NOI-TEAM — Compare selected sources and resume a saved team
+
+The owner previews a comparison, starts it and receives the run ID before the result.
+A new slot admits the next reader as soon as a reader finishes. A quote from another
+source fails validation. Other completed cards survive a restart. An owner can resume
+missing steps, review the source links, recall the report later or forget the snapshot.
+An inbound letter or someone else's message cannot authorize a start or recall.
+
+The [owner channel test](../../packages/core/test/e2e/mailbox.e2e.test.ts),
+[coordinator tests](../../packages/core/test/research-team.test.ts),
+[Herder tools](../../packages/herder/test/mailbox.test.ts) and
+[CLI model endpoint test](../../packages/cli/test/research-team.test.ts) exercise
+these paths. The [model experiment](../noi-research-team.md#measurements) records
+both attributable claims and a real reviewer accepting a mistaken citation.
+
+### E2E-NOI-WORK — General owner goals and real file delivery
+
+An owner imports a plan and starts it from the CLI. Tool work is forwarded to the running
+local host. An ACP child uses the selected workspace. The coordinator checks the promised
+file and records the native task ID and receipt. An outsider's message starts nothing.
+Completing and reopening the team cannot reissue its accepted action. The same scheduler
+supports independent outputs, a join, text-only requests and explicit reconciliation.
+[CLI-to-host test](../../packages/cli/test/work-team.test.ts),
+[Herder tool boundaries](../../packages/herder/test/work-team.test.ts) and
+[scheduler tests](../../packages/core/test/work-team.test.ts) cover these behaviors.
+
+### E2E-NOI-GOAL — Follow an unfinished goal when the world changes
+
+A calendar update moves a review from Friday to Wednesday. An independent description is already written. Only a live notice from a followed source can initiate an assessment. The owner sees the original constraint, an excerpt from the notice, the affected step and its consumer. A stranger's tap does nothing. The owner accepts, resumes the run and receives a briefing with the updated date and the original description. A repeated tap, an expired card, an old plan version or a forgotten goal cannot change the plan. A muted source stays quiet across a restart.
+
+A team with two named tool workers keeps their distinct assignments. A revised external step retains its child for explicit reconciliation. The CLI-to-host path verifies a real file written by the step's assigned ACP process. [Goal and branch tests](../../packages/core/test/goal-team.test.ts) · [Native tools](../../packages/herder/test/work-team.test.ts) · [CLI and file test](../../packages/cli/test/work-team.test.ts)

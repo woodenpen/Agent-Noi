@@ -6,7 +6,10 @@ Applied ADRs: [0003](../adr/0003-herder-on-pi-agent-core.md), [0007](../adr/0007
 [0076](../adr/0076-westock-market-quotes-and-research-cli.md),
 [0077](../adr/0077-xueqiu-danjuan-fund-holdings.md),
 [0110](../adr/0110-one-tool-catalog-and-three-entry-tools.md),
-[0112](../adr/0112-zcode-the-owners-own-account-behind-zcode-acp.md).
+[0112](../adr/0112-zcode-the-owners-own-account-behind-zcode-acp.md),
+[0113](../adr/0113-personal-research-brief.md),
+[0114](../adr/0114-cited-research-teams.md),
+[0115](../adr/0115-general-personal-task-teams.md).
 
 AgentHerd has three roles:
 
@@ -726,3 +729,48 @@ actions follow §1 in every mode, except that in `observe` it does not act on wa
   provider.
 - Both steps can be skipped. Without a Herder model, the owner uses fixed commands and the
   board; without a Reviewer model, items that no rule decides go to the owner.
+
+## Personal research briefs in Agent-Noi
+
+An owner can set a topic with `/brief focus <topic>`, get up to three cited extracts with
+`/brief`, inspect a source with `/brief show <letter-id>`, and vote `up`, `down` or `clear`
+on a retained reading letter. `/brief settings` shows the topic and votes. `/brief clear`
+clears the topic. The CLI accepts the same operations without the slash and can import a
+local RSS or Atom snapshot. Eligible sources are RSS, repository subscriptions and Hacker News.
+In the daily digest, the reading order can prioritize a subset of already scheduled letters.
+The digest keeps its other groups. The conversational tool `research_brief` answers a one-off
+owner question with the same evidence, preserving their saved focus.
+
+`/brief handoff <id> <question>` previews the cited task prompt. In owner chat,
+`/brief-run <id> <agent> <dir> <question>` starts a normal task with that question and the
+source URL in its transcript. The user selects the worker and directory under the existing
+task rules. See [ADR 0113](../adr/0113-personal-research-brief.md).
+
+### Personal research teams
+
+On an owner turn the Herder can use `research_team_plan` to preview a comparison of
+two to four distinct reading letters. `research_team_recall` reads the saved runs or
+one run with its evidence. Only an explicit owner `/team start` dispatches readers,
+an editor and a reviewer. The default is a local extractive run. With `--model`, each
+role receives a separate tool-free call to the configured Herder model. Ready reader
+steps run within the per-run concurrency limit. Editing waits for all cards. A review
+can request one rewrite. The owner sees the quote, link, coverage and any failed step.
+Stored runs can be inspected, resumed and forgotten across restarts.
+See [ADR 0114](../adr/0114-cited-research-teams.md) and the [team guide](../noi-research-team.md).
+
+### General personal task teams
+
+The Herder can build an arbitrary goal-driven graph with `team_plan`, submit it with
+`team_run`, and inspect saved outputs with `team_recall`. These tools work independently
+of mailbox configuration. A fresh owner request supplies the goal. A named project
+must pass the existing owner directory selection. Text nodes use the configured
+model. Scratch and project nodes start real ACP tasks through the normal task runner.
+The coordinator dispatches ready nodes by downstream path length and saves each
+result. A declared output file must exist inside the selected project before the
+dependent steps receive its receipt. See [ADR 0115](../adr/0115-general-personal-task-teams.md).
+
+### Goal follow-ups and changes to a team
+
+The owner can bind an active source to one unfinished goal, see the bindings, mute a source or change a step directly. The supervisor can use `team_follow` and `team_revise` on a fresh owner turn. A new notice may lead to a quoted question. The owner chooses whether to revise, skip or mute. An unanswered suggestion expires. Accepting changes updates the plan and leaves launching the revised steps to the owner. A revision preserves independent deliveries and requires inspection before repeating an external action.
+
+A team launch may assign different installed workers to individual tool steps. On a conversational turn these must be named by the owner. Assignments survive restart. [ADR 0116](../adr/0116-team-revisions-and-goal-follow-ups.md)

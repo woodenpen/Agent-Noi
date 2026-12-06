@@ -14,6 +14,7 @@ import {
   type OwnerImage,
   type Task,
   type TranscriptEntry,
+  type WorkDefinition,
 } from "@agentherd/core";
 import type { AgentTool, AgentToolResult } from "@agentherd/herder-loop";
 import { ZCODE_PROFILE } from "@agentherd/protocol";
@@ -1033,6 +1034,145 @@ export function herderTools(
       },
     };
     all.push(noticeTool as unknown as AgentTool);
+  }
+  if (host.planWork && host.readWork && host.launchWork) {
+    const plan = host.planWork,
+      read = host.readWork,
+      launch = host.launchWork;
+    const fresh = () => {
+      const t = turn();
+      if (t.kind !== "owner" || t.resumed || t.trial)
+        throw new Error("A fresh owner request is required to create or start a task team.");
+      return t;
+    };
+    const teamTools = [
+      {
+        name: "team_plan",
+        label: "Plan a task team",
+        description:
+          "Prepare a dependency graph for any owner goal. Split work by deliverable and information needs. text uses a model without tools, agent runs an ordinary ACP worker in scratch space, project uses the owner's selected project. Supply shared context from the owner and their material. Keep simple requests simple.",
+        parameters: obj({
+          context: opt(str()),
+          steps: arr(
+            obj({
+              key: str(),
+              task: str(),
+              deliverable: str(),
+              mode: oneOf(["text", "agent", "project"] as const),
+              files: opt(
+                arr(
+                  str({
+                    description:
+                      "Expected project-relative output filename. Use for concrete file deliverables.",
+                  }),
+                ),
+              ),
+              needs: arr(str()),
+            }),
+          ),
+        }),
+        execute: async (_id: string, args: Omit<WorkDefinition, "goal">) => {
+          const t = fresh();
+          const id = plan({ ...args, goal: t.typedText });
+          return ok(read(id));
+        },
+      },
+      {
+        name: "team_run",
+        label: "Execute a task team",
+        description:
+          "Start an owner-requested saved plan and let its steps report back. Include a project only if the owner supplied or selected it this turn. The ordinary agent and approval path run tool-using steps.",
+        parameters: obj({
+          id: str(),
+          project: opt(str()),
+          profile: opt(str()),
+          assignments: opt(arr(obj({ step: str(), profile: str() }))),
+        }),
+        execute: async (
+          _id: string,
+          args: {
+            id: string;
+            project?: string;
+            profile?: string;
+            assignments?: { step: string; profile: string }[];
+          },
+        ) => {
+          const t = fresh();
+          const dir = args.project ? resolveProject(host, args.project) : undefined;
+          if (dir && (!t.pickedDirs.some((d) => samePath(d, dir)) || !isDirectory(dir)))
+            throw new Error("Select the owner's project for this turn.");
+          if (!/^[a-f0-9-]{36}$/i.test(args.id)) throw new Error("Use an actual saved team ID.");
+          const namedWorkers = t.typedText.toLowerCase().match(/[a-z0-9]+(?:[._-][a-z0-9]+)*/g);
+          const picks = new Map<string, string>();
+          for (const { step, profile } of args.assignments ?? []) {
+            if (!/^[a-z][a-z0-9_-]{0,31}$/.test(step) || picks.has(step))
+              throw new Error("Use each step key once.");
+            picks.set(step, profile);
+          }
+          if (
+            [...(args.profile ? [args.profile] : []), ...picks.values()].some(
+              (name) =>
+                name === ZCODE_PROFILE ||
+                !/^[a-z0-9][\w.-]*$/i.test(name) ||
+                !host.profiles().some((p) => p.id === name) ||
+                !namedWorkers?.includes(name.toLowerCase()),
+            )
+          )
+            throw new Error(
+              "Use an installed worker the owner named, or omit profile for the ordinary worker.",
+            );
+          if (picks.size) launch(args.id, dir, args.profile, Object.fromEntries(picks));
+          else launch(args.id, dir, args.profile);
+          return ok(`Team submitted. /team show ${args.id}`);
+        },
+      },
+      {
+        name: "team_recall",
+        label: "Recall a task team",
+        description:
+          "List saved goals or inspect one team's instructions, dependencies, child task IDs, deliverables and blockers.",
+        parameters: obj({ id: opt(str()), step: opt(str()) }),
+        execute: async (_id: string, args: { id?: string; step?: string }) => {
+          ownerOnly(turn, "recall task teams");
+          return ok(read(args.id, args.step));
+        },
+      },
+    ];
+    all.push(...(teamTools as unknown as AgentTool[]));
+    if (host.reviseWork) {
+      const revise = host.reviseWork;
+      all.push({
+        name: "team_revise",
+        label: "Revise a branch",
+        description:
+          "When the owner changes a previous requirement, update just that step and its descendants. Copy the change from their message. Resuming is separate.",
+        parameters: obj({ id: str(), step: str(), change: str() }),
+        execute: async (_id: string, args: { id: string; step: string; change: string }) => {
+          const t = fresh();
+          if (!isVerbatim(args.change, t.typedText)) throw new Error("Quote the owner's change.");
+          return ok(revise(args.id, args.step, args.change));
+        },
+      } as unknown as AgentTool);
+    }
+    if (host.followWork) {
+      const bind = host.followWork;
+      all.push({
+        name: "team_follow",
+        label: "Follow a personal goal",
+        description:
+          "When the owner asks to monitor a named source for changes affecting a saved goal, follow it. Mute it when asked. Source must be the name or ID from the owner's message.",
+        parameters: obj({ id: str(), source: str(), action: oneOf(["follow", "mute"] as const) }),
+        execute: async (
+          _id: string,
+          args: { id: string; source: string; action: "follow" | "mute" },
+        ) => {
+          const t = fresh();
+          if (!isVerbatim(args.source, t.typedText))
+            throw new Error("Use the source named by the owner.");
+          return ok(`${bind(args.id, args.source, args.action === "follow")} · ${args.action}`);
+        },
+      } as unknown as AgentTool);
+    }
   }
   all.push(...mailboxTools(host, turn));
   return all;

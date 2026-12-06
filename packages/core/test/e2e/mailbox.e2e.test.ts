@@ -102,6 +102,71 @@ const titles = (d: LetterDelivery | undefined) =>
   d?.groups.flatMap((g) => g.letters.map((l) => l.title)) ?? [];
 
 describe("E2E-MAILBOX (ADR 0099)", () => {
+  it("E2E-NOI-TEAM: only the owner can create a team and inspect its cited delivery in chat", async () => {
+    const { channel, store, herd, host } = await setup();
+    store.mailbox.importReadingFeed(
+      "https://lab.example/feed",
+      [
+        {
+          id: "a",
+          title: "Lab A",
+          body: "Video preference pairs are automatically ranked.",
+          link: "https://lab.example/a",
+        },
+        {
+          id: "b",
+          title: "Lab B",
+          body: "Human feedback ranks the video samples.",
+          link: "https://lab.example/b",
+        },
+      ],
+      "2026-12-06",
+    );
+    await channel.say("/team start 1,2 Compare video feedback", "stranger");
+    await channel.say("/team plan 1,2 Compare video feedback");
+    expect(channel.ofKind("text").at(-1)?.view.text).toContain("/team start --model 1,2");
+    expect(store.researchTeams.recent()).toEqual([]);
+    await channel.say("/研究团队 start 1,2 Compare video feedback");
+    const team = store.researchTeams.recent()[0];
+    if (!team) throw new Error("missing team");
+    expect(host()?.recallResearchTeam?.(team.id)).toContain("https://lab.example/a");
+    expect(channel.ofKind("text").at(-1)?.view.text).toContain("Delivery");
+    await channel.say(`/team show ${team.id}`);
+    expect(channel.ofKind("text").at(-1)?.view.text).toContain("https://lab.example/b");
+    await channel.say(`/team forget ${team.id}`);
+    expect(store.researchTeams.recent()).toEqual([]);
+    expect(herd.tasks()).toEqual([]);
+  });
+
+  it("E2E-NOI-BRIEF: prioritizes a cited subscription in the daily digest after an owner sets the focus", async () => {
+    const { herd, channel, clock, source, deliveries, host } = await setup();
+    const box = herd.mailbox;
+    if (!box) throw new Error("missing mailbox");
+    box.add({ kind: "rss", name: "lab", config: { url: "https://example.org/rss" } });
+    await herd.checkMailbox();
+    await channel.say("/brief focus video", "someone-else");
+    expect(host()?.readResearchBrief?.()).toContain("Set your topic");
+    await channel.say("/简报 focus video");
+    source.letters = [issue(20, "video reward"), issue(21, "grant deadline")];
+    await clock.advance(60 * 60_000);
+    await herd.checkMailbox();
+    const batch = deliveries.find((d) => d.kind === "new")?.groups[0]?.letters;
+    if (!batch) throw new Error("missing new letters");
+    const video = batch.find((l) => l.title.includes("video"));
+    if (!video) throw new Error("missing video letter");
+    host()?.fileLetters?.(batch.map((l) => ({ id: l.id, fate: "digest", why: "worth reading" })));
+    await channel.say("/brief");
+    expect(channel.ofKind("text").at(-1)?.view.text).toContain(`[#${video.id}]`);
+    await clock.advance(24 * 60 * 60_000);
+    await herd.checkMailbox();
+    const digest = deliveries.find((d) => d.kind === "digest");
+    expect(digest?.readingOrder).toEqual([video.id]);
+    expect(titles(digest)).toHaveLength(2);
+    await channel.say(`/brief vote ${video.id} down`);
+    expect(host()?.readResearchBrief?.()).toContain("No unread matches");
+    expect(herd.tasks()).toEqual([]);
+  });
+
   it("remembers what is there on the first look and delivers only new letters, together", async () => {
     const { herd, clock, source, deliveries } = await setup();
     const mailbox = herd.mailbox;

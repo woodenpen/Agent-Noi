@@ -137,11 +137,13 @@ export {
   type PiModelChoice,
   piModelEnv,
   requestStream,
+  researchTeamModel,
   resolveModel,
   serviceKey,
   serviceReady,
   TEST_TIMEOUT_MS,
   type TestResult,
+  teamModel,
   testModel,
 } from "./models.ts";
 export {

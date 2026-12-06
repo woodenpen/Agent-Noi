@@ -1,21 +1,26 @@
-<div align="center">
+# Agent-Noi
 
-<img src="docs/images/hero.webp" alt="AgentHerd: tell the pet, agents do the work on your computer" width="100%">
+Agent-Noi is a personal assistant for everyday work on your computer. Give it a goal in the desktop chat or Feishu. It can answer from context, delegate one task or organize a team of workers. You can inspect their progress, approve tool requests, receive files and come back to unfinished work later. The assistant remembers preferences you can inspect and correct. [简体中文](README.zh-CN.md)
 
-English · [简体中文](README.zh-CN.md)
+## Delegate a goal
 
-[![macOS | Windows](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-111)](docs/spec/02-architecture.md) [![Feishu / Lark](https://img.shields.io/badge/chat-Feishu%20%2F%20Lark-3370ff)](docs/spec/05-channels.md) [![ACP](https://img.shields.io/badge/protocol-ACP-6b5bd6)](https://agentclientprotocol.com) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)<br>
-[![agent: Pi](https://img.shields.io/badge/agent-Pi-444)](https://github.com/earendil-works/pi) [![agent: Codex](https://img.shields.io/badge/agent-Codex-444)](https://github.com/openai/codex) [![agent: Claude Code](https://img.shields.io/badge/agent-Claude%20Code-444)](https://github.com/anthropics/claude-code) [![agent: Antigravity](https://img.shields.io/badge/agent-Antigravity-444)](https://antigravity.google) [![agent: ZCode](https://img.shields.io/badge/agent-ZCode-444)](https://github.com/william0wang/zcode-acp)
+Each step has an instruction, a deliverable and dependencies. When a worker finishes, its direct consumers receive the result. Independent steps can run at the same time. Within the concurrency limit, a longer remaining chain gets priority. You can assign different installed workers to different tool steps, select the working folder and check the actual output files. If plans change, revise one step and its downstream work. Completed independent branches keep their results. [Task team guide](docs/personal-task-teams.md)
 
-[An example](#an-example) · [What it does](#what-it-does) · [Agents](#agents) · [Get started](#get-started) · [Docs](#docs)
+## Follow up between conversations
 
-</div>
+Tell the assistant which existing source to follow for a particular goal. When a new notice arrives, the configured model compares it with the saved plan. A question shows the original constraint, a quote from the notice and the affected steps. You can update the plan, set this notice aside or mute the source just for this goal. Unanswered suggestions expire. For example, a changed review date can reopen the schedule and the final brief while preserving a finished exhibit label. [Goal follow-up design](docs/adr/0116-team-revisions-and-goal-follow-ups.md)
 
-> **Status:** in active development. There is no release yet; run it from source.
+## Try it locally
 
-AgentHerd is a desktop app that lets agents such as Pi, Codex, Claude Code, Antigravity and ZCode do work on your computer.
+Use Node 22.18+ and pnpm from the repository root.
 
-Click the pet in the corner of your screen to tell the Herder what you want. The Herder starts tasks, follows them and tells you the result in a sentence or two. Before a push, a message to someone else or a mass delete, it asks you.
+```sh
+pnpm install --frozen-lockfile
+pnpm noi:demo
+pnpm noi:follow-demo
+```
+
+The first replay uses fixture text responses and a local ACP subprocess that creates a real file. The second runs a synthetic notice through the normal mailbox, owner response and scheduler. With a local model server, `pnpm noi:follow-demo http://127.0.0.1:8080/v1 MODEL` exercises model-based notice assessment. The text workers in this replay use fixtures in both modes. For everyday use, start the desktop app and select a model service in settings. [Desktop setup](#get-started) · [Task and file examples](docs/personal-task-teams.md) · [Subscription briefs](docs/noi-reading-brief.md)
 
 ## An example
 
@@ -44,7 +49,7 @@ Click the pet in the corner of your screen to tell the Herder what you want. The
 
 - Local work goes through. A push, a pull request, a merge, a publish, a deploy, a message to someone or a mass delete asks you first, unless your request said to do it.
 - Questions nobody answers close after an hour instead of nagging.
-- Local only: there is no AgentHerd server. Keys and sign-ins stay in `~/.agentherd/secrets.json`.
+- Local only: there is no Agent-Noi server. Keys and sign-ins stay in `~/.agentherd/secrets.json`.
 
 ### It watches the world around your work
 
@@ -67,7 +72,7 @@ Click the pet in the corner of your screen to tell the Herder what you want. The
 
 They all speak [Agent Client Protocol](https://agentclientprotocol.com). When a task is eligible for automatic fallback after a first-turn failure, the Herder tries the next model. ZCode is never an automatic fallback, and a ZCode task doesn't switch agents or accounts without your choice.
 
-To use ZCode, sign in to ZCode and install the bridge with `npm install -g zcode-acp-server`. Start with `/run zcode <dir> <task>`, which needs no AgentHerd model service, or name ZCode in a request to a Herder with a configured model. AgentHerd verifies `build` mode and handles the approval requests ZCode forwards. ZCode's built-in reads, including reads outside the workspace, and harmless commands such as `ls` and `echo` were observed to run without asking AgentHerd. See the [ZCode evidence record](openspec/changes/support-zcode-acp/evidence/qualification.md) for the tested setup and limits.
+To use ZCode, sign in to ZCode and install the bridge with `npm install -g zcode-acp-server`. Start with `/run zcode <dir> <task>`, which needs no Agent-Noi model service, or name ZCode in a request to a Herder with a configured model. Agent-Noi verifies `build` mode and handles the approval requests ZCode forwards. ZCode's built-in reads, including reads outside the workspace, and harmless commands such as `ls` and `echo` were observed to run without asking Agent-Noi. See the [ZCode evidence record](openspec/changes/support-zcode-acp/evidence/qualification.md) for the tested setup and limits.
 
 ## Get started
 
@@ -84,7 +89,7 @@ The first run walks you through it: what the Herder should call you, its figure,
 <details>
 <summary>Windows, packaging, development and the command line</summary>
 
-- **Windows:** run the same commands in PowerShell. Closing the window keeps AgentHerd connected in the system tray; right-click the tray icon to quit. There is no Windows installer yet.
+- **Windows:** run the same commands in PowerShell. Closing the window keeps Agent-Noi connected in the system tray; right-click the tray icon to quit. There is no Windows installer yet.
 - **macOS packaging:** `pnpm --filter @agentherd/desktop package:mac` builds `AgentHerd.app` and an unsigned `.dmg`. The packaged app includes Pi and Codex.
 - **UI development:** `pnpm --filter @agentherd/desktop dev` for live reload.
 - **Without the app:**
@@ -106,6 +111,8 @@ Run one task with `run --profile pi /tmp/demo "Create out.txt containing hello"`
 
 ## License
 
-AgentHerd is under the [MIT License](LICENSE).
+Agent-Noi is built on [AgentHerd](https://github.com/zszz3/AgentHerd/tree/2ba3ddb69380b623eeaebf5a7c7aa2c5c8fd305c).
+
+Agent-Noi is under the [MIT License](LICENSE).
 
 <sub>The Herder's loop is a fork of [Pi](https://github.com/earendil-works/pi)'s agent loop (MIT, [`packages/herder-loop`](packages/herder-loop/UPSTREAM.md)). Its context management uses [acp-kernel](https://github.com/ranxianglei/acp-kernel) from [billion-context](https://github.com/ranxianglei/billion-context) (MIT plus an attribution term), copied into [`packages/context-kernel`](packages/context-kernel/UPSTREAM.md). See [References](docs/references.md). The desktop pet's figures come from community Codex pets: 大肥鱼 and Claude 娘 drawn by ZipZipPipe from [llm-pet](https://github.com/savanna0425/llm-pet), Clawd plus twelve anime figures from [awesome-codex-pet](https://github.com/legeling/awesome-codex-pet), and two pixel figures from [Petdex](https://petdex.dev). They are not under the MIT License and may not be used commercially; the characters belong to their original works. Every figure's maker, terms and link are in the [notice](apps/desktop/src/renderer/src/pet/figures/NOTICE.md).</sub>

@@ -14,17 +14,21 @@ import type {
 import { HERD_UI_TARGET, herdUiChoices, herdUiPlain } from "@agentherd/protocol/herd-ui";
 import type { Timer } from "./clock.ts";
 import { parseCommand } from "./commands.ts";
+import { GOAL_TARGET } from "./goal-followups.ts";
 import { type HerdContext, openTasks, say, steerable, type TaskOps } from "./herd-context.ts";
 import type { OwnerImage } from "./herder-port.ts";
 import { HERDER_RETRY_TARGET } from "./herder-port.ts";
 import { DEFAULT_TIMEOUT_MINUTES, type OwnerInputSource } from "./inbox.ts";
 import { MAILBOX_TARGET } from "./mailbox.ts";
 import { forgetMemory, memoryListText, restoreMemory } from "./memory-commands.ts";
+import { briefCommand, readingHandoff } from "./reading-brief.ts";
 import type { Relay } from "./relay.ts";
 import { WORKSPACE_TARGET } from "./task-runner.ts";
 import type { Task } from "./tasks.ts";
 import { taskTitle } from "./tasks.ts";
+import { personalTeamCommand } from "./team-command.ts";
 import { WAIT_TARGET } from "./waiting.ts";
+import { workAgent } from "./work-acp.ts";
 
 /** Longest owner message that goes in whole; the rest is saved as a file (ADR 0083). */
 export const OWNER_TEXT_MAX = 8000;
@@ -39,6 +43,32 @@ interface OpenChoices {
 }
 
 export class OwnerCommands {
+  private readonly teamJobs = new Map<AbortController, Promise<void>>();
+
+  runTeam(input: string): Promise<void> {
+    const ctx = this.ctx,
+      locale = ctx.opts.locale ?? "zh-CN",
+      controller = new AbortController();
+    const profiles = ctx.opts.profiles.filter((p) => p.id !== "zcode");
+    const ordinary = profiles.filter((p) => !p.ownModels);
+    const preferred = ordinary.find((p) => p.id === "pi") ?? ordinary[0];
+    const model = ctx.opts.teamModel ?? ctx.opts.researchTeamModel;
+    const job = personalTeamCommand(ctx.store, input, locale, {
+      ...(model ? { model } : {}),
+      profiles: profiles.map((p) => p.id),
+      ...(preferred ? { defaultProfile: preferred.id } : {}),
+      agent: workAgent(ctx, this.tasks),
+      signal: controller.signal,
+      started: (id) => say(ctx, `${locale === "en" ? "Team" : "任务团队"} · /team show ${id}`),
+    }).then((r) => say(ctx, r.text));
+    this.teamJobs.set(controller, job);
+    return job.finally(() => this.teamJobs.delete(controller));
+  }
+
+  async stopTeams(): Promise<void> {
+    for (const controller of this.teamJobs.keys()) controller.abort();
+    await Promise.allSettled(this.teamJobs.values());
+  }
   /** Open questions from the Herder, by ask id. */
   private readonly asks = new Map<string, { ref: MessageRef; view: AskView; timer: Timer }>();
   /** Herder replies whose herd-ui choices can still be picked, by target (ADR 0074). */
@@ -64,6 +94,8 @@ export class OwnerCommands {
         return;
       }
       if (inbound.kind === "action") {
+        if (inbound.target.startsWith(GOAL_TARGET))
+          return await ctx.mailbox()?.goalFollowups.answer(inbound.target, inbound.action);
         if (this.asks.has(inbound.target))
           return await this.onAskAnswer(inbound.target, inbound.action);
         if (inbound.target === HERDER_RETRY_TARGET) return ctx.herder()?.retry?.();
@@ -263,6 +295,17 @@ export class OwnerCommands {
       case "run":
         await this.runCommand(command.agent, command.dir, command.text, images);
         return;
+      case "brief-run": {
+        const packet = readingHandoff(
+          ctx.store,
+          command.id,
+          command.text,
+          ctx.opts.locale ?? "zh-CN",
+        );
+        if (!packet.ok) await say(ctx, packet.text);
+        else await this.runCommand(command.agent, command.dir, command.text, images, packet.text);
+        return;
+      }
       case "relay": {
         const matches = this.findTasks(command.query);
         if (matches.length === 1 && matches[0] !== undefined) {
@@ -292,6 +335,12 @@ export class OwnerCommands {
         return;
       case "memory":
         await say(ctx, memoryListText(ctx.store.memory, command.query, ctx.texts));
+        return;
+      case "brief":
+        await say(ctx, briefCommand(ctx.store, command.input, ctx.opts.locale ?? "zh-CN").text);
+        return;
+      case "team":
+        await this.runTeam(command.input);
         return;
       case "forget":
         await say(ctx, forgetMemory(ctx.store.memory, command.target, ctx.texts));
@@ -352,6 +401,7 @@ export class OwnerCommands {
     dir: string,
     text: string,
     images: OwnerImage[],
+    prompt: string = text,
   ): Promise<void> {
     const { ctx } = this;
     const { profiles, userHome } = ctx.opts;
@@ -371,7 +421,7 @@ export class OwnerCommands {
     }
     await say(ctx, ctx.texts.runAccepted(taskTitle(text)));
     try {
-      const { turn } = await this.tasks.startTask(agent, cwd, text, text, undefined, images);
+      const { turn } = await this.tasks.startTask(agent, cwd, text, prompt, undefined, images);
       turn.catch(() => {});
     } catch {
       // startTask already sent a report.

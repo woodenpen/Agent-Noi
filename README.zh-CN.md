@@ -1,21 +1,26 @@
-<div align="center">
+# Agent-Noi
 
-<img src="docs/images/hero.zh-CN.webp" alt="AgentHerd：跟桌宠说一句，Agent 在你的电脑上做完" width="100%">
+Agent-Noi 是一个通用个人任务助手。你可以在桌面或飞书用自然语言交代目标。简单问题由助手直接回答，需要操作文件、调用工具的工作可以交给一个代理，复杂任务可以分给多个子代理。你可以看进度、处理审批、拿到文件，也可以过几天回来接着做。助手跨会话保存个人偏好，你随时能查看和纠正。[English](README.md)
 
-[English](README.md) · 简体中文
+## 把目标交给一个团队
 
-[![macOS | Windows](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-111)](docs/spec/02-architecture.md) [![Feishu / Lark](https://img.shields.io/badge/chat-Feishu%20%2F%20Lark-3370ff)](docs/spec/05-channels.md) [![ACP](https://img.shields.io/badge/protocol-ACP-6b5bd6)](https://agentclientprotocol.com) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)<br>
-[![agent: Pi](https://img.shields.io/badge/agent-Pi-444)](https://github.com/earendil-works/pi) [![agent: Codex](https://img.shields.io/badge/agent-Codex-444)](https://github.com/openai/codex) [![agent: Claude Code](https://img.shields.io/badge/agent-Claude%20Code-444)](https://github.com/anthropics/claude-code) [![agent: Antigravity](https://img.shields.io/badge/agent-Antigravity-444)](https://antigravity.google) [![agent: ZCode](https://img.shields.io/badge/agent-ZCode-444)](https://github.com/william0wang/zcode-acp)
+助手把目标拆成有依赖关系的步骤，为每一步约定交付物。独立步骤可以并行，后续步骤拿到直接前序的结果后才开始。并发名额有限时，优先安排后续依赖链更长的步骤。你可以给不同步骤分配不同的工具代理，为团队选择项目目录，再检查实际生成的文件。需求有变时，可以只调整相关步骤和下游工作，已经完成的独立分支继续使用原结果。[通用任务指南](docs/personal-task-teams.md)
 
-[一个例子](#一个例子) · [能做什么](#能做什么) · [支持的 Agent](#支持的-agent) · [开始使用](#开始使用) · [文档](#文档)
+## 让助手记住什么值得跟进
 
-</div>
+选一个还在进行的目标，告诉助手哪些订阅来源值得留意。新消息到来时，模型把它与原计划对照。若发现具体变化，助手会带着原计划、消息原文和受影响的步骤来问你。你可以确认修改、只略过这条，或让这个目标对该来源静音。未答建议到期收起。例如展览评审改期，团队可以更新日程和最终说明，之前写好的展品标签继续使用。[目标跟进的实现](docs/adr/0116-team-revisions-and-goal-follow-ups.md)
 
-> **状态：** 正在开发，还没有发布版本，请从源码运行。
+## 在本地试用
 
-AgentHerd 是一个桌面 App，让 Pi、Codex、Claude Code、Antigravity 和 ZCode 这些 Agent 在你的电脑上替你干活。
+在仓库根目录运行，需 Node 22.18+ 和 pnpm。
 
-点一下桌面角上的桌宠，就能跟「主管」说要做什么。主管开任务、盯进度，做完用一两句话告诉你；推代码、对外发消息、一次删很多文件之前，会先问你。
+```sh
+pnpm install --frozen-lockfile
+pnpm noi:demo
+pnpm noi:follow-demo
+```
+
+第一个演示包含多步骤文本任务和实际写出文件的 ACP 子进程。第二个演示把模拟通知送入收件箱，经过用户确认，再由调度器交付更新后的结果。默认演示用固定模型响应，可复现。已有本地模型服务时，运行 `pnpm noi:follow-demo http://127.0.0.1:8080/v1 模型名` 可以检验模型对通知的判断，此时文本工作步骤仍使用固定响应。自己日常用可启动桌面端，在设置里选择模型服务。[启动桌面端](#开始使用) · [任务与文件示例](docs/personal-task-teams.md) · [订阅简报](docs/noi-reading-brief.md)
 
 ## 一个例子
 
@@ -44,7 +49,7 @@ AgentHerd 是一个桌面 App，让 Pi、Codex、Claude Code、Antigravity 和 Z
 
 - 本地的改动直接放行。推送、开或合并 PR、发布、部署、替你给别人发消息、一次删一大片文件，都会先问你；你在任务里明说过要做的，就不再问。
 - 没人回的问题一小时后自动收起，不会一直催。
-- 只在本机运行，没有 AgentHerd 服务器。Key 和登录凭据存在 `~/.agentherd/secrets.json`。
+- 只在本机运行，没有 Agent-Noi 服务器。Key 和登录凭据存在 `~/.agentherd/secrets.json`。
 
 ### 替你盯着外面
 
@@ -67,7 +72,7 @@ AgentHerd 是一个桌面 App，让 Pi、Codex、Claude Code、Antigravity 和 Z
 
 它们都通过 [Agent Client Protocol](https://agentclientprotocol.com) 运行。任务第一轮出错时，如果可以自动换模型，主管会试下一个。ZCode 不会被自动选来接手其他任务；用 ZCode 跑的任务也不会擅自换 Agent 或账号。
 
-先登录 ZCode，再用 `npm install -g zcode-acp-server` 安装桥。用 `/run zcode <dir> <task>` 可以直接跑，不用给 AgentHerd 配模型服务；也可以给主管配好模型，再请它用 ZCode 跑。AgentHerd 会确认会话处于 `build` 模式，并处理 ZCode 转来的审批请求。实测 ZCode 的内置读取工具（包括读取工作区外的文件）和 `ls`、`echo` 这类无害命令不会向 AgentHerd 请求审批。测试环境和覆盖范围见 [ZCode 验证记录](openspec/changes/support-zcode-acp/evidence/qualification.md)。
+先登录 ZCode，再用 `npm install -g zcode-acp-server` 安装桥。用 `/run zcode <dir> <task>` 可以直接跑，不用给 Agent-Noi 配模型服务；也可以给主管配好模型，再请它用 ZCode 跑。Agent-Noi 会确认会话处于 `build` 模式，并处理 ZCode 转来的审批请求。实测 ZCode 的内置读取工具（包括读取工作区外的文件）和 `ls`、`echo` 这类无害命令不会向 Agent-Noi 请求审批。测试环境和覆盖范围见 [ZCode 验证记录](openspec/changes/support-zcode-acp/evidence/qualification.md)。
 
 ## 开始使用
 
@@ -84,7 +89,7 @@ pnpm --filter @agentherd/desktop start
 <details>
 <summary>Windows、打包、开发和命令行</summary>
 
-- **Windows：** 在 PowerShell 里运行同样的命令。关掉窗口后 AgentHerd 收进系统托盘，保持连接；彻底退出要右键托盘图标。暂时没有 Windows 安装包。
+- **Windows：** 在 PowerShell 里运行同样的命令。关掉窗口后 Agent-Noi 收进系统托盘，保持连接；彻底退出要右键托盘图标。暂时没有 Windows 安装包。
 - **macOS 打包：** `pnpm --filter @agentherd/desktop package:mac` 打出 `AgentHerd.app` 和 `.dmg`（暂未签名）。打包版自带 Pi 和 Codex。
 - **开发界面：** `pnpm --filter @agentherd/desktop dev` 热重载。
 - **不用 App，用命令行：**
@@ -106,6 +111,6 @@ node packages/cli/bin/agentherd.ts start
 
 ## 许可证
 
-AgentHerd 使用 [MIT 许可证](LICENSE)。
+Agent-Noi 使用 [MIT 许可证](LICENSE)。
 
 <sub>主管的循环 fork 自 [Pi](https://github.com/earendil-works/pi) 的 agent loop（MIT，[`packages/herder-loop`](packages/herder-loop/UPSTREAM.md)）。上下文管理用的是 [billion-context](https://github.com/ranxianglei/billion-context) 的 [acp-kernel](https://github.com/ranxianglei/acp-kernel)（MIT，另加一条署名条款），代码复制在 [`packages/context-kernel`](packages/context-kernel/UPSTREAM.md)。详见[参考项目](docs/references.md)。桌宠形象来自社区的 Codex 宠物：大肥鱼和 Claude 娘由画师 ZipZipPipe 绘制，来自 [llm-pet](https://github.com/savanna0425/llm-pet)；Clawd 和 12 个动漫形象来自 [awesome-codex-pet](https://github.com/legeling/awesome-codex-pet)；高松灯和若叶睦来自 [Petdex](https://petdex.dev)。它们不在 MIT 许可证范围内，不可商用，角色版权归原作。每个形象的作者、授权和原图链接见[说明](apps/desktop/src/renderer/src/pet/figures/NOTICE.md)。</sub>

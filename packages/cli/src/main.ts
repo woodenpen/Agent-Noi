@@ -1,14 +1,24 @@
 // `agentherd` CLI: a development tool until the desktop app exists (plans/004).
 
-import { mkdirSync, statSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { FeishuChannel } from "@agentherd/channel-feishu";
-import { Herd, Store } from "@agentherd/core";
+import {
+  briefCommand,
+  createWorkPlan,
+  describeWork,
+  emptyModelSettings,
+  Herd,
+  personalTeamCommand,
+  Store,
+} from "@agentherd/core";
+import { teamModel } from "@agentherd/herder";
 import {
   agentherdHome,
   applySystemProxy,
+  connectHost,
   feishuSecrets,
   findAgent,
   RuntimeStore,
@@ -17,10 +27,12 @@ import {
   runHost,
   secretFile,
   secretsPath,
+  socketPath,
   writeConfig,
 } from "@agentherd/host";
 import type { Locale, Mode } from "@agentherd/protocol";
 import QRCode from "qrcode";
+import { importReadingFile } from "./brief-import.ts";
 import { MODEL_USAGE, modelCommand } from "./models.ts";
 
 export const USAGE = `Usage: agentherd <command>
@@ -36,6 +48,10 @@ Commands:
       --script <yaml>          Also offer the mock profile with this script
       --mode <observe|assist>  Mode (default: from config, else assist)
   status                       Show recent sessions, open items and decisions
+  brief [help]                 Read, personalize or rate local research subscriptions
+  brief import <url> <file>    Import an RSS or Atom snapshot for local reading
+  team [help]                  Plan and coordinate work for any owner goal
+  team import <plan.json>      Save a team plan with dependencies and named deliverables
 
 Environment:
   AGENTHERD_HOME               Default: ~/.agentherd
@@ -70,6 +86,87 @@ export async function main(argv: string[], out: Out = console.log): Promise<numb
       return start(home, rest, out);
     case "status":
       return status(home, out);
+    case "team": {
+      const store = Store.open(join(home, "herd.db"));
+      try {
+        const config = readConfig(home);
+        if (rest[0] === "import") {
+          try {
+            const file = rest[1];
+            if (
+              rest.length !== 2 ||
+              !file ||
+              !statSync(file).isFile() ||
+              statSync(file).size > 128000
+            )
+              throw new Error("Specify a plan JSON file of up to 128 KB.");
+            const run = createWorkPlan(
+              store,
+              JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, "")),
+            );
+            out(describeWork(run, config.locale ?? "en"));
+            return 0;
+          } catch (e) {
+            out(e instanceof Error ? e.message : "Invalid plan.");
+            return 2;
+          }
+        }
+        const saved =
+          rest[1] && ["run", "resume", "retry"].includes(rest[0] ?? "")
+            ? store.workTeams.get(rest[1])
+            : undefined;
+        if (saved?.steps.some((s) => s.mode !== "text" && s.state !== "done")) {
+          // The existing local host owns ACP processes, project sync and the approval channel.
+          const client = await connectHost(socketPath(home)).catch(() => undefined);
+          if (!client) {
+            out(
+              config.locale === "zh-CN"
+                ? "请先打开桌面端或启动 AgentHerd，再执行这份计划。"
+                : "Start AgentHerd Desktop or the paired host to run tool-using steps.",
+            );
+            return 2;
+          }
+          try {
+            const view = await client.host.petSay(`/team ${rest.join(" ")}`);
+            const latest = store.workTeams.get(saved.id);
+            if (!latest) throw new Error("Team disappeared.");
+            const ok = latest.steps.every((s) => s.state === "done");
+            if (!ok && view.last?.text) out(view.last.text);
+            out(describeWork(latest, config.locale ?? "en"));
+            return ok ? 0 : 2;
+          } catch (e) {
+            out(e instanceof Error ? e.message : "Host dispatch failed.");
+            return 2;
+          } finally {
+            client.close();
+          }
+        }
+        const result = await personalTeamCommand(store, rest.join(" "), config.locale ?? "en", {
+          model: () => {
+            applySystemProxy();
+            return teamModel(config.models ?? emptyModelSettings(), secretFile(home));
+          },
+          started: (id) => out(`/team show ${id}`),
+        });
+        out(result.text);
+        return result.ok ? 0 : 2;
+      } finally {
+        store.close();
+      }
+    }
+    case "brief": {
+      const store = Store.open(join(home, "herd.db"));
+      try {
+        const result =
+          rest[0] === "import"
+            ? importReadingFile(store, rest.slice(1))
+            : briefCommand(store, rest.join(" "), readConfig(home).locale ?? "en");
+        out(result.text);
+        return result.ok ? 0 : 2;
+      } finally {
+        store.close();
+      }
+    }
     case undefined:
     case "help":
     case "--help":

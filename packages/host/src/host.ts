@@ -62,6 +62,7 @@ import {
   subscriptionProviders,
   TIERS,
   type TierPlacement,
+  teamModel,
   testModel,
   validateDreamReply,
 } from "@agentherd/herder";
@@ -1061,6 +1062,7 @@ export class Host implements HostApi {
       mode: config.mode ?? "assist",
       locale,
       profiles: this.herdProfiles(),
+      teamModel: () => teamModel(this.settings(), this.opts.secrets, this.opts.env),
       github: { run: this.opts.gh ?? runGh(withSystemProxy()) },
       socials: () => this.socialList.sources(),
       feeds: {

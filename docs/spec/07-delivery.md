@@ -137,7 +137,7 @@ tilted frame: on each side between 75 and 85 percent of sampled points inside th
 figure box hit the pet and the rest pass through. macOS visual verification
 remains pending.
 
-### E2E-NOI-BRIEF — From subscriptions to a cited research task
+### E2E-NOI-BRIEF — Delegate a task with a subscription source
 
 Given a saved topic and incoming subscription letters, the owner receives evidence IDs and
 links in a requested brief. Their vote changes the next brief. The morning digest retains
@@ -149,7 +149,7 @@ The fake channel, real core and mock worker exercise this path in
 [mailbox](../../packages/core/test/e2e/mailbox.e2e.test.ts) and
 [relay](../../packages/core/test/e2e/relay.e2e.test.ts). The
 [tool test](../../packages/herder/test/mailbox.test.ts) checks the owner's conversational
-retrieval and the boundary on a letter-triggered turn.
+retrieval and the boundary on a letter-triggered turn. A [CLI profile isolation test](../../packages/cli/test/brief-import.test.ts) populates a first profile, opens a fresh one, and checks that its subscriptions, preferences and task list start empty.
 
 ### E2E-NOI-TEAM — Compare selected sources and resume a saved team
 
@@ -163,8 +163,7 @@ The [owner channel test](../../packages/core/test/e2e/mailbox.e2e.test.ts),
 [coordinator tests](../../packages/core/test/research-team.test.ts),
 [Herder tools](../../packages/herder/test/mailbox.test.ts) and
 [CLI model endpoint test](../../packages/cli/test/research-team.test.ts) exercise
-these paths. The [model experiment](../noi-research-team.md#measurements) records
-both attributable claims and a real reviewer accepting a mistaken citation.
+these paths. The [offline source comparison](../subscriptions.md) includes a notice with no supporting passage.
 
 ### E2E-NOI-WORK — General owner goals and real file delivery
 
@@ -185,4 +184,4 @@ A team with two named tool workers keeps their distinct assignments. A revised e
 
 ### E2E-NOI-RECAP — Read the same delivery with a changed personal preference
 
-A team delivers a JSON record and a letter after an internal research step. The owner reads a numbered recap, edits the reply style and reads it again, then forgets the field. Both originals and all attempt counts stay identical. The recap model sees the terminal passages and one style value. An obsolete or invalid selection yields either the current default excerpts or an indication that the delivery changed. [Recap tests](../../packages/core/test/work-recap.test.ts) · [Owner-only chat tool](../../packages/herder/test/work-team.test.ts)
+A team delivers a JSON record and a letter after an internal preparation step. The owner reads a numbered recap, edits the reply style and reads it again, then forgets the field. Both originals and all attempt counts stay identical. The recap model sees the terminal passages and one style value. An obsolete or invalid selection yields either the current default excerpts or an indication that the delivery changed. [Recap tests](../../packages/core/test/work-recap.test.ts) · [Owner-only chat tool](../../packages/herder/test/work-team.test.ts)

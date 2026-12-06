@@ -5,7 +5,7 @@ import type { TeamModel } from "./research-team-workers.ts";
 import type { Store } from "./store.ts";
 
 const usage =
-  "/team plan <ids> <question> | /team start [--model] [--serial] <id,id[,id,id]> <question> | /team list | /team show/resume/forget <run-id>";
+  "/team compare plan <ids> <question> | /team compare start [--model] [--serial] <id,id[,id,id]> <question> | /team list | /team show/resume/forget <run-id>";
 export function previewTeamPlan(
   store: Store,
   ids: number[],
@@ -22,8 +22,8 @@ export function previewTeamPlan(
     zh
       ? "每篇材料由一个阅读者提取证据，编辑汇总，审阅者验收。"
       : "One reader per source, then an editor and a reviewer.",
-    `${zh ? "本地摘录" : "Local extracts"} · /team start ${args}`,
-    `${zh ? "使用已配置模型" : "Use configured model"} · /team start --model ${args}`,
+    `${zh ? "本地摘录" : "Local extracts"} · /team compare start ${args}`,
+    `${zh ? "使用已配置模型" : "Use configured model"} · /team compare start --model ${args}`,
   ].join("\n");
 }
 const stateNames = {
@@ -37,7 +37,7 @@ export function renderResearchTeam(t: ResearchTeam, locale: Locale): string {
   const zh = locale !== "en";
   const status = teamStatus(t);
   const lines = [
-    `${zh ? "研究团队" : "Research team"} ${t.id} · ${zh ? stateNames[status] : status}`,
+    `${zh ? "来源对照" : "Source comparison"} ${t.id} · ${zh ? stateNames[status] : status}`,
     t.question,
     `${t.modelRef ?? (zh ? "本地摘录" : "local extracts")} · ${zh ? "并发上限" : "concurrency"} ${t.width} · ${zh ? "返工" : "revisions"} ${t.revision}`,
     t.steps.map((s) => `${s.key} ${s.state} (${s.attempts})`).join(" | "),
@@ -87,13 +87,13 @@ export function recallResearchTeam(store: Store, locale: Locale, id?: string): s
     return saved
       ? renderResearchTeam(saved, locale)
       : zh
-        ? "找不到该研究任务。"
-        : "Unknown research team.";
+        ? "找不到该来源对照任务。"
+        : "Unknown source comparison.";
   }
   const rows = store.researchTeams
     .recent()
     .map((t) => `${t.id} · ${zh ? stateNames[teamStatus(t)] : teamStatus(t)} · ${t.question}`);
-  return rows.join("\n") || (zh ? "还没有研究团队任务。" : "No saved research teams.");
+  return rows.join("\n") || (zh ? "还没有保存的来源对照任务。" : "No saved source comparisons.");
 }
 export async function researchTeamCommand(
   store: Store,
@@ -132,9 +132,7 @@ export async function researchTeamCommand(
       if (useModel && !model)
         return {
           ok: false,
-          text: zh
-            ? "请先在 AgentHerd 中配置主管模型。"
-            : "Configure a Herder model before using --model.",
+          text: zh ? "请先配置主管模型。" : "Configure a Herder model before using --model.",
         };
       const t = createResearchTeam(
         store,
@@ -157,7 +155,8 @@ export async function researchTeamCommand(
     if (!id || args.length !== 1 || !["show", "resume", "forget"].includes(cmd))
       return { ok: false, text: usage };
     const t = db.get(id);
-    if (!t) return { ok: false, text: zh ? "找不到该研究任务。" : "Unknown research team." };
+    if (!t)
+      return { ok: false, text: zh ? "找不到该来源对照任务。" : "Unknown source comparison." };
     if (cmd === "show") return { ok: true, text: renderResearchTeam(t, locale) };
     if (cmd === "forget") {
       const ok = db.forget(id, Date.now());
@@ -165,8 +164,8 @@ export async function researchTeamCommand(
         ok,
         text: ok
           ? zh
-            ? "已删除研究任务及其证据卡。"
-            : "Research team and its evidence cards removed."
+            ? "已删除来源对照任务及其证据卡。"
+            : "Source comparison and its evidence cards removed."
           : zh
             ? "团队正在工作，请稍后再删除。"
             : "A coordinator is still working.",
@@ -181,7 +180,7 @@ export async function researchTeamCommand(
   } catch (e) {
     return {
       ok: false,
-      text: store.redactBrief(e instanceof Error ? e.message : "Research team failed."),
+      text: store.redactBrief(e instanceof Error ? e.message : "Source comparison failed."),
     };
   }
 }

@@ -171,7 +171,7 @@ export async function runResearchTeam(
   const active = new Map<string, Promise<Settlement>>();
   try {
     const t = db.get(id);
-    if (!t) throw new Error("Research team missing.");
+    if (!t) throw new Error("Source comparison missing.");
     if (teamFinished(t) || t.steps.some((s) => s.error === REVIEW_EXHAUSTED)) return t;
     if (
       t.mode === "model" &&

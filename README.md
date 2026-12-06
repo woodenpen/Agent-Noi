@@ -4,7 +4,14 @@
 
 Agent-Noi is a personal assistant for desktop and Feishu. It remembers how you like to work, can delegate a goal to several agents, and follows up when a source you chose changes something you were counting on.
 
-Suppose you're organizing an exhibition. The schedule and exhibit labels are ready when the organizer moves the review from Friday to Wednesday. Noi shows the old date alongside the organizer’s notice and asks whether to adjust the schedule. If you agree and resume, the team updates the schedule and briefing. It reuses the finished labels.
+Start with a fresh local profile and supply your own goal, materials and preferences. These requests use the same runtime.
+
+| What you ask | What you can inspect |
+| --- | --- |
+| Find a shared meeting day and draft an invitation | The common date and a draft based on both people's availability |
+| Turn release notes into a customer update and a QA checklist | Two independent deliverables written for different readers |
+| Turn an expense CSV in your chosen folder into a report | A Markdown file written by a worker and checked in that folder |
+| Follow an organizer's changes to an ongoing event | The old requirement, the new notice and the steps to revisit if you agree |
 
 ## What it remembers
 
@@ -24,21 +31,24 @@ The planner names each deliverable and its dependencies. Among ready steps, the 
 
 ## Try it locally
 
-From the repository root, with Node.js 22.18+ and pnpm, replay the exhibition example.
+From the repository root, with Node.js 22.18+ and pnpm, replay scheduling, writing, file delivery and a change of plan.
 
 ```sh
 pnpm install --frozen-lockfile
+pnpm noi:demo
 pnpm noi:follow-demo
 ```
 
-The replay supplies the notices, model replies and owner clicks. It checks the final date and prints the number of attempts per step. For a file example, `pnpm noi:demo` starts an ACP subprocess that reads a CSV and writes a Markdown report. To run your own tasks on Windows or macOS, start the desktop app and follow setup to choose a model service and connect Feishu or Lark.
+The demos use synthetic inputs and fixed text replies in temporary folders. The file example starts an ACP subprocess and checks the report it writes. With a loopback model service you can also supply a goal of your own. [Try your own goal](docs/personal-task-teams.md#try-your-own-goal)
+
+To run your own tasks on Windows or macOS, start the desktop app and follow setup to choose a model service and connect Feishu or Lark.
 
 ```sh
 pnpm --filter @agentherd/desktop fetch-agents
 pnpm --filter @agentherd/desktop start
 ```
 
-[Capability inventory, evidence and open questions](docs/personal-agent-capabilities.md) · [Subscription brief](docs/noi-reading-brief.md) · [Supported workers](docs/spec/03-agents.md)
+[Capability inventory, evidence and open questions](docs/personal-agent-capabilities.md) · [Subscription brief](docs/subscriptions.md) · [Supported workers](docs/spec/03-agents.md)
 
 ## License and credits
 

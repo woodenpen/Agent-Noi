@@ -1,10 +1,10 @@
-# 0114. One coordinator gives source readers, an editor and a reviewer a shared research brief
+# 0114. Compare selected sources with verifiable excerpts
 
 Status: Accepted in Agent-Noi
 
 ## Context
 
-The reading brief can send one citation to an ACP task. A reader comparing several papers needs to see which claim came from which paper, what is missing, and what survived an interrupted run. A group chat alone does not expose these facts.
+The reading brief can send one citation to an ACP task. An owner comparing notices or release updates needs to see each claim alongside its source, gaps in coverage and the progress saved before an interruption. A group chat alone does not expose these facts.
 
 ## Decision
 
@@ -16,6 +16,6 @@ SQLite schema 21 stores the question, source snapshots, steps, model reference, 
 
 ## Alternatives and consequences
 
-An arbitrary model-generated graph could handle more task types. Our narrow paper comparison can be planned in code and its dependencies can be tested without a model. Sending the whole transcript to each role would also expose unrelated sources and make context costs grow with team size. The existing one-source worker remains available for tasks requiring tools, a working directory or a longer investigation. The team operates on subscription excerpts and cannot answer details available only in the full text.
+An arbitrary model-generated graph could handle more task types. The dependencies for comparing a given set of sources can be validated in code and exercised offline. Sending the whole transcript to each role would also expose unrelated sources and make context costs grow with team size. The existing one-source worker remains available for tasks requiring tools, a working directory or a longer investigation. The team operates on subscription excerpts and cannot answer details available only in the full text.
 
-See the [architecture, experiments and primary research](../noi-research-team.md) and [reading brief decision](0113-personal-research-brief.md).
+See the [source comparison guide](../subscriptions.md) and [reading brief decision](0113-subscription-briefs.md).

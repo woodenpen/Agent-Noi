@@ -4,7 +4,14 @@
 
 Agent-Noi 是运行在桌面和飞书上的个人助手。它能记住你的工作习惯，把一个目标分给多个子代理，还能在你关注的消息影响原计划时，带着依据回来找你。
 
-比如你在筹备展览，日程和展品标签都已写好，主办方突然把评审从周五提前到周三。Noi 会把原定日期和改期通知并排给你看，问要不要调整日程。你确认并选择继续后，团队重做日程、更新最终说明，已经写好的标签可以直接沿用。
+新建本地档案后，由你提供目标、材料和偏好。同一套运行时可以处理下面这些任务。
+
+| 你交代的事 | 可以验收的结果 |
+| --- | --- |
+| 找两个人都有空的一天，起草邀请 | 汇总时段，返回共同日期和邀请草稿 |
+| 将发布记录交给客户和测试同事 | 两份独立的交付物，分别面向两种读者 |
+| 把所选目录中的开支 CSV 整理成报告 | 工作代理读取文件，在该目录生成可打开的 Markdown 报告 |
+| 留意活动主办方是否改期 | 展示原要求和新通知，确认后只调整受影响的步骤 |
 
 ## 它怎么记住你的事
 
@@ -24,21 +31,24 @@ Agent-Noi 是运行在桌面和飞书上的个人助手。它能记住你的工�
 
 ## 在本机试用
 
-准备 Node.js 22.18+ 和 pnpm，在仓库根目录运行两行，即可重放上面的展览改期场景。
+准备 Node.js 22.18+ 和 pnpm，在仓库根目录运行以下命令，可以重放约时间、写更新说明、生成文件和跟进改期的过程。
 
 ```sh
 pnpm install --frozen-lockfile
+pnpm noi:demo
 pnpm noi:follow-demo
 ```
 
-演示使用预设通知、模型回复和用户选择，会核对最终日期，打印每一步执行了几次。要看真实的文件读写，可以运行 `pnpm noi:demo`，它会启动一个 ACP 子进程读取 CSV 并写出 Markdown 报告。要处理自己的任务，在 Windows 或 macOS 启动桌面端，按向导选择模型服务、连接飞书或 Lark。
+演示在临时目录使用虚构数据和预设的文本回复，文件示例会实际启动 ACP 子进程并检查报告内容。连接本机模型后，也可以给它任意新任务。[用自己的目标验证](docs/personal-task-teams.md#try-your-own-goal)
+
+要处理自己的任务，在 Windows 或 macOS 启动桌面端，按向导选择模型服务、连接飞书或 Lark。
 
 ```sh
 pnpm --filter @agentherd/desktop fetch-agents
 pnpm --filter @agentherd/desktop start
 ```
 
-[完整功能、实现依据与能力边界](docs/personal-agent-capabilities.md) · [订阅简报](docs/noi-reading-brief.md) · [可接入的工作代理](docs/spec/03-agents.md)
+[完整功能、实现依据与能力边界](docs/personal-agent-capabilities.md) · [订阅简报](docs/subscriptions.md) · [可接入的工作代理](docs/spec/03-agents.md)
 
 ## 许可与致谢
 

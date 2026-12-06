@@ -148,6 +148,6 @@ export function readBrief(
   });
   return reply(
     `Reading brief · ${focus}\n\n${lines.join("\n\n")}`,
-    `个人研究简报 · ${focus}\n\n${lines.join("\n\n")}`,
+    `订阅简报 · ${focus}\n\n${lines.join("\n\n")}`,
   );
 }

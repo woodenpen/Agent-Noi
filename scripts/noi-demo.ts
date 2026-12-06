@@ -33,10 +33,8 @@ async function run(args: string[], visible = true) {
   return output;
 }
 try {
-  console.log(
-    "Personal research brief • offline demo with real paper links and scripted feed arrivals",
-  );
-  for (const source of ["lab", "systems", "digest", "community"]) {
+  console.log("Subscription brief • synthetic notices and example URLs");
+  for (const source of new Set(arrivals.map((letter) => letter.sourceId))) {
     const entries = arrivals
       .filter((l) => l.sourceId === source)
       .toReversed()
@@ -58,12 +56,12 @@ try {
     await run(args);
     assert.match(await run(args, false), /Imported 0 /);
   }
-  await run(["focus", "video preference generation"]);
+  await run(["focus", "accessible entrance"]);
   const brief = await run([]);
   const id = /\[#(\d+)\]/.exec(brief)?.[1];
   assert(id, "demo must return a citable letter");
   await run(["show", id]);
-  await run(["handoff", id, "Which preference signal does this paper use?"]);
+  await run(["handoff", id, "Where is the accessible entrance?"]);
   await run(["vote", id, "up"]);
   await run(["settings"]);
   assert(!(await run([])).includes(`[#${id}]`), "voted resource must leave the unread list");

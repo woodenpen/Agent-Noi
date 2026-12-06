@@ -16,22 +16,22 @@ import { Store } from "../src/store.ts";
 
 function seed(s: Store, n = 3) {
   s.mailbox.importReadingFeed(
-    "https://lab.example/feed",
+    "https://venue.example/feed",
     Array.from({ length: n }, (_, i) => ({
       id: `n${i}`,
-      title: `Study ${i + 1}`,
-      body: `Video preference evidence from study ${i + 1}. Private reader tail ${i + 1}.`,
-      link: `https://lab.example/${i + 1}`,
+      title: `Venue ${i + 1}`,
+      body: `Entrance information from venue ${i + 1}. Private reader tail ${i + 1}.`,
+      link: `https://venue.example/${i + 1}`,
     })).reverse(),
     "2026-12-06",
   );
 }
-const question = "Compare video preference evidence";
+const question = "Compare the entrance information";
 function answer(input: TeamInput): unknown {
   if (input.role === "read")
     return {
       quote: `${input.source.body.split(". ")[0]}.`,
-      finding: `Study ${input.source.id} reports preference evidence.`,
+      finding: `Venue ${input.source.id} lists an entrance.`,
     };
   if (input.role === "review")
     return { accepted: true, comment: "Supported by the selected quotes." };
@@ -49,7 +49,7 @@ function model(fn: (i: TeamInput, signal: AbortSignal) => unknown): TeamModel {
   };
 }
 
-describe("personal research teams", () => {
+describe("source comparison teams", () => {
   it("stream-schedules a third source as soon as a slot opens; writer and reviewer see only shared artifacts", async () => {
     const store = Store.open(":memory:");
     try {
@@ -247,7 +247,7 @@ describe("personal research teams", () => {
       const partial = await runResearchTeam(store, t.id, { model: w });
       expect(teamStatus(partial)).toBe("partial");
       expect(renderResearchTeam(partial, "en")).toContain("1/2");
-      const empty = createResearchTeam(store, [1, 2], "电磁波反射系数", 1);
+      const empty = createResearchTeam(store, [1, 2], "咖啡座位预订", 1);
       const r = await runResearchTeam(store, empty.id);
       expect(teamStatus(r)).toBe("insufficient evidence");
       expect((await runResearchTeam(store, empty.id)).events).toEqual(r.events);
@@ -270,7 +270,7 @@ describe("personal research teams", () => {
       expect(() => createResearchTeam(store, [1, 3], question, 2)).toThrow(/usable reading source/);
       store.mailbox.importReadingFeed(
         "https://copy.example/rss",
-        [{ id: "mirror", title: "copy", link: "https://lab.example/1?utm_medium=mail" }],
+        [{ id: "mirror", title: "copy", link: "https://venue.example/1?utm_medium=mail" }],
         "2026-01-02",
       );
       expect(() => createResearchTeam(store, [1, 4], question, 2)).toThrow(/same original/);

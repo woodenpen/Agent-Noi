@@ -2,13 +2,14 @@
 
 Short mirror of [AGENTS.md](AGENTS.md). AGENTS.md wins if they differ.
 
-Policy-Sync: 2026-11-18.1
+Policy-Sync: 2026-12-06.1
 
 Non-negotiable:
 
 - Fail toward the human: errors give `escalate`, never `allow`.
 - Guard list runs first and can only escalate. Owner-only channel actions.
 - No secrets in logs, db, cards, prompts, fixtures.
+- Publish synthetic or intentionally public samples and use temporary demo profiles. User conversations, interests and local files need explicit permission to publish.
 - Agent configs change only through explicit export with backup; own block only; never widen a rule.
 - Do not copy code from PI-Desktop or OpenBot.
 - `packages/protocol` changes update spec, ACP client, exporters, channels and tests together.

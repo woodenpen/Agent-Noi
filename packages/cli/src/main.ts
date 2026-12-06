@@ -48,7 +48,7 @@ Commands:
       --script <yaml>          Also offer the mock profile with this script
       --mode <observe|assist>  Mode (default: from config, else assist)
   status                       Show recent sessions, open items and decisions
-  brief [help]                 Read, personalize or rate local research subscriptions
+  brief [help]                 Read, personalize or rate subscription updates
   brief import <url> <file>    Import an RSS or Atom snapshot for local reading
   team [help]                  Plan and coordinate work for any owner goal
   team import <plan.json>      Save a team plan with dependencies and named deliverables

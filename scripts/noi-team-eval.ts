@@ -6,7 +6,7 @@ import { teamStatus } from "../packages/core/src/research-team-store.ts";
 import type { TeamInput, TeamModel } from "../packages/core/src/research-team-workers.ts";
 import { Store } from "../packages/core/src/store.ts";
 
-const question = "Compare the reported signals and identify missing evidence.";
+const question = "Compare the venue opening times and identify missing information.";
 const waits = [100, 60, 85, 45];
 async function trial(width: 1 | 2) {
   const store = Store.open(":memory:");
@@ -18,9 +18,7 @@ async function trial(width: 1 | 2) {
         id: String(id),
         title: `Record ${id}`,
         body:
-          id === 4
-            ? ""
-            : `The reported preference signal for record ${id} comes from a labeled comparison. Additional detail ${id}.`,
+          id === 4 ? "" : `Venue ${id} opens at ${id + 7} in the morning. Additional detail ${id}.`,
         link: `https://example.org/p/${id}`,
       })),
       "2026-12-06",

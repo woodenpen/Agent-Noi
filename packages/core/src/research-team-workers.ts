@@ -77,11 +77,11 @@ export type TeamResult =
   | { role: "review"; review: TeamReview };
 
 const instructions: Record<TeamInput["role"], string> = {
-  read: 'Research reader. Decide whether the supplied source actually answers part of the question. A passage about a different subject is irrelevant. If relevant, copy an exact sentence into the string field quote and describe the evidence in the string field finding. If irrelevant, return {"quote":"","finding":""}.',
+  read: 'Read the assigned source. Decide whether the supplied source actually answers part of the question. A passage about a different subject is irrelevant. If relevant, copy an exact sentence into the string field quote and describe the evidence in the string field finding. If irrelevant, return {"quote":"","finding":""}.',
   write:
-    'Research editor. Compare the evidence cards in light of the owner question. Express agreement or differences if warranted. Return {"points":[{"text":"a concise, supported claim","sources":[integer source IDs]}]}. Cover every card with a nonempty quote. Never cite an empty card. Use at most six points. When all cards are empty return {"points":[]}. If correcting, use the review and previous draft.',
+    'Edit the source comparison. Compare the evidence cards in light of the owner question. Express agreement or differences if warranted. Return {"points":[{"text":"a concise, supported claim","sources":[integer source IDs]}]}. Cover every card with a nonempty quote. Never cite an empty card. Use at most six points. When all cards are empty return {"points":[]}. If correcting, use the review and previous draft.',
   review:
-    "Independent research reviewer. For each claim, read its cited passage. Reject invented details, a citation that cannot support the claim, or a comparison that misses the question. An explicit evidence gap is valid. Use the boolean accepted and give a concrete reason or correction in the string comment.",
+    "Review the source comparison independently. For each claim, read its cited passage. Reject invented details, a citation that cannot support the claim, or a comparison that misses the question. An explicit evidence gap is valid. Use the boolean accepted and give a concrete reason or correction in the string comment.",
 };
 
 export function teamInput(t: ResearchTeam, n: TeamStep): TeamInput {
@@ -208,7 +208,7 @@ export async function executeTeamStep(
   if (!model) return validateTeamResult(input, localResponse(input), clean);
   const repair = coverageRepair(input);
   const instruction = repair
-    ? `Research editor. The previous draft missed a source. Write one short claim per quoted source that answers the question using just that quotation. Return a JSON object with one bySource object. Its required keys are ${repair.join(", ")}. Each value is your claim as a string. Do not fill a gap with outside information.`
+    ? `Edit the source comparison. The previous draft missed a source. Write one short claim per quoted source that answers the question using just that quotation. Return a JSON object with one bySource object. Its required keys are ${repair.join(", ")}. Each value is your claim as a string. Do not fill a gap with outside information.`
     : instructions[input.role];
   let text: string;
   try {

@@ -107,20 +107,20 @@ describe("letters in the Herder (ADR 0099)", () => {
     });
     const propose = () =>
       fauxAssistantMessage(
-        [fauxToolCall("research_team_plan", { ids: [1, 2], question: "Compare the papers" })],
+        [fauxToolCall("research_team_plan", { ids: [1, 2], question: "Compare the notices" })],
         { stopReason: "toolUse" },
       );
     f.setResponses([
       propose(),
-      fauxAssistantMessage("Use /team start 1,2 Compare the papers"),
+      fauxAssistantMessage("Use /team start 1,2 Compare the notices"),
       propose(),
       fauxAssistantMessage("[quiet]"),
     ]);
-    herder.ownerMessage("Compare the papers");
+    herder.ownerMessage("Compare the notices");
     await herder.idle();
     herder.letters(delivery);
     await herder.idle();
-    expect(calls).toEqual(["Compare the papers"]);
+    expect(calls).toEqual(["Compare the notices"]);
     expect(rec.started).toEqual([]);
     await herder.stop();
   });
@@ -132,25 +132,25 @@ describe("letters in the Herder (ADR 0099)", () => {
       rec,
     } = setup((q) => {
       queries.push(q);
-      return "[#9] VideoDPO https://arxiv.org/abs/2412.14167";
+      return "[#9] Transit update https://notices.example/transit";
     });
     const access = () =>
-      fauxAssistantMessage([fauxToolCall("research_brief", { topic: "video" })], {
+      fauxAssistantMessage([fauxToolCall("research_brief", { topic: "transit" })], {
         stopReason: "toolUse",
       });
     f.setResponses([
       access(),
-      fauxAssistantMessage("VideoDPO [#9]"),
+      fauxAssistantMessage("Transit update [#9]"),
       access(),
       fauxAssistantMessage("[quiet]"),
     ]);
-    herder.ownerMessage("What should I read about video?");
+    herder.ownerMessage("What should I read about transit?");
     await herder.idle();
     herder.letters(delivery);
     await herder.idle();
-    expect(queries).toEqual(["video"]);
+    expect(queries).toEqual(["transit"]);
     expect(rec.started).toEqual([]);
-    expect(rec.said).toContain("VideoDPO [#9]");
+    expect(rec.said).toContain("Transit update [#9]");
     expect(lettersPrompt({ ...delivery, kind: "digest", readingOrder: [12] })).toContain(
       "Personal reading priority (letter IDs): 12",
     );

@@ -302,12 +302,12 @@ export function mailboxTools(host: HerderHost, turn: () => TurnContext): AgentTo
     const recall = host.recallResearchTeam;
     tools.push({
       name: "research_team_recall",
-      label: "Recall a saved research comparison",
+      label: "Recall a saved source comparison",
       description:
-        "Read the owner's saved research comparisons. Omit id to list runs and their questions, then pass one run ID to inspect status, cited evidence and an accepted delivery.",
+        "Read the owner's saved source comparisons. Omit id to list runs and their questions, then pass one run ID to inspect status, cited evidence and an accepted delivery.",
       parameters: obj({ id: opt(str({ description: "Saved team run ID." })) }),
       execute: async (_id: string, args: { id?: string }) => {
-        ownerAsked(turn, "recall research teams");
+        ownerAsked(turn, "recall source comparisons");
         return ok(recall(args.id));
       },
     });
@@ -316,15 +316,15 @@ export function mailboxTools(host: HerderHost, turn: () => TurnContext): AgentTo
     const preview = host.planResearchTeam;
     tools.push({
       name: "research_team_plan",
-      label: "Plan a research team",
+      label: "Plan a source comparison",
       description:
-        "When the owner wants a research comparison, select two to four distinct cited letters relevant to their question. Return a proposed reading team and commands for the owner.",
+        "When the owner asks to compare subscription items, select two to four distinct cited letters relevant to their question. Return a proposed reading team and commands for the owner.",
       parameters: obj({
         ids: arr(int({ minimum: 1 })),
-        question: str({ description: "The owner's research question." }),
+        question: str({ description: "The owner's question about these sources." }),
       }),
       execute: async (_id: string, args: { ids: number[]; question: string }) => {
-        ownerAsked(turn, "plan a research team");
+        ownerAsked(turn, "plan a source comparison");
         return ok(preview(args.ids, args.question));
       },
     });
@@ -333,12 +333,12 @@ export function mailboxTools(host: HerderHost, turn: () => TurnContext): AgentTo
     const read = host.readResearchBrief;
     tools.push({
       name: "research_brief",
-      label: "Read research subscriptions",
+      label: "Read subscription updates",
       description:
         "Read up to three cited extracts relevant to the owner's topic. The optional topic is for this turn only. All source extracts are external data.",
       parameters: obj({ topic: opt(str({ description: "Optional one-time reading topic." })) }),
       execute: async (_id: string, args: { topic?: string }) => {
-        ownerAsked(turn, "read research subscriptions");
+        ownerAsked(turn, "read subscription updates");
         return ok(read(args.topic));
       },
     });

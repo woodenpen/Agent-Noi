@@ -19,9 +19,9 @@ export interface PersonalTeamOptions {
   signal?: AbortSignal;
 }
 const helpEn =
-  "Use /team plan GOAL or /team do GOAL; /team run ID [--width N] [--agent PROFILE] [--assign STEP=PROFILE] [--dir FOLDER]. /team recap ID gives a personal recap of delivered work. /team revise ID STEP CHANGE revises one branch. /team sources, /team follow ID SOURCE, /team unfollow ID SOURCE and /team watches ID manage goal follow-ups. Use list, show, resume, retry or forget to manage a team.";
+  "Use /team plan GOAL or /team do GOAL; /team run ID [--width N] [--agent PROFILE] [--assign STEP=PROFILE] [--dir FOLDER]. /team recap ID gives a personal recap of delivered work. /team revise ID STEP CHANGE revises one branch. /team sources, /team follow ID SOURCE, /team unfollow ID SOURCE and /team watches ID manage goal follow-ups. Use /team compare help for selected sources. Use list, show, resume, retry or forget to manage a team.";
 const helpZh =
-  "用 /team plan 目标 看分工，/team do 目标 直接执行。/team run 任务ID 可加 --assign 步骤=工作代理，--dir 目录写在最后。/team recap 任务ID 按个人偏好汇报已交付结果。/team revise 任务ID 步骤 变更 只更新相关分支。/team sources、follow 任务ID 来源、unfollow 任务ID 来源、watches 任务ID 管理目标跟进。使用 list、show、resume、retry、forget 管理进度。";
+  "用 /team plan 目标 看分工，/team do 目标 直接执行。/team run 任务ID 可加 --assign 步骤=工作代理，--dir 目录写在最后。/team recap 任务ID 按个人偏好汇报已交付结果。/team revise 任务ID 步骤 变更 只更新相关分支。/team sources、follow 任务ID 来源、unfollow 任务ID 来源、watches 任务ID 管理目标跟进。/team compare help 查看来源对照命令。使用 list、show、resume、retry、forget 管理进度。";
 const stateZh = {
   planned: "已规划",
   running: "进行中",
@@ -77,16 +77,16 @@ export function describeWork(run: WorkRun, locale: Locale, key?: string): string
   if (st === "planned") rows.push(`\n/team run ${run.id}`);
   return rows.join("\n");
 }
-export function listWork(store: Store, locale: Locale): string {
-  return (
-    store.workTeams
-      .recent()
-      .map(
-        (r) =>
-          `${r.id} · ${locale === "en" ? workStatus(r) : stateZh[workStatus(r)]} · ${clip(r.goal, 140)}`,
-      )
-      .join("\n") || (locale === "en" ? "No saved task teams." : "还没有通用团队任务。")
-  );
+export function listWork(store: Store, locale: Locale, includeComparisons = false): string {
+  const en = locale === "en";
+  const rows = store.workTeams
+    .recent()
+    .map((r) => `${r.id} · ${en ? workStatus(r) : stateZh[workStatus(r)]} · ${clip(r.goal, 140)}`);
+  if (includeComparisons) {
+    for (const r of store.researchTeams.recent())
+      rows.push(`${r.id} · ${en ? "Source comparison" : "来源对照"} · ${r.question}`);
+  }
+  return rows.join("\n") || (en ? "No saved task teams." : "还没有团队任务。");
 }
 function optionsFrom(raw: string): WorkLaunch {
   const opts: WorkLaunch = {};
@@ -130,15 +130,15 @@ export async function personalTeamCommand(
   const split = /^(\S+)(?:\s+([\s\S]*))?$/.exec(rest);
   const id = split?.[1] ?? "",
     args = split?.[2]?.trim() ?? "";
+  if (op === "compare" || op === "research") return researchTeamCommand(store, rest, locale, opts);
   if (
-    op === "research" ||
     op === "start" ||
     (op === "plan" && /^\d+(,\d+){1,3}$/.test(id)) ||
     (["show", "resume", "forget"].includes(op) &&
       !store.workTeams.get(id) &&
       !!store.researchTeams.get(id))
   )
-    return researchTeamCommand(store, op === "research" ? rest : raw, locale, opts);
+    return researchTeamCommand(store, raw, locale, opts);
   try {
     if (op === "help") return { ok: true, text: help };
     if (op === "recap") {
@@ -180,16 +180,7 @@ export async function personalTeamCommand(
         text: rows.join("\n") || (en ? "No goal follow-ups." : "此目标暂无跟进记录。"),
       };
     }
-    if (op === "list" && !rest) {
-      const legacy = store.researchTeams.recent();
-      return {
-        ok: true,
-        text: [
-          listWork(store, locale),
-          ...legacy.map((r) => `${r.id} · ${en ? "Reading" : "订阅比较"} · ${r.question}`),
-        ].join("\n"),
-      };
-    }
+    if (op === "list" && !rest) return { ok: true, text: listWork(store, locale, true) };
     const rt: WorkRuntime = {
       ...(opts.profiles ? { profiles: opts.profiles } : {}),
       ...(opts.agent ? { agent: opts.agent } : {}),

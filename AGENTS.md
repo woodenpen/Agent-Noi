@@ -4,7 +4,7 @@ Instructions for coding agents (and humans) who change this repo. This file is t
 `CLAUDE.md` is a short mirror; both carry the same `Policy-Sync` line. Change both in the
 same commit.
 
-Policy-Sync: 2026-11-18.1
+Policy-Sync: 2026-12-06.1
 
 ## 1. Non-negotiable
 
@@ -23,6 +23,9 @@ These rules protect the user's machine, data and trust. Never set them aside.
    and the tests in the same change.
 8. **Git:** work on a branch, push it and open a pull request. Never commit straight to
    `main`. Never use `git reset --hard`, `git push --force`, `--no-verify`.
+9. Use synthetic data or intentionally public project material in published examples, tests and
+   model traces. Keep a user's conversations, interests, local documents and profile data private
+   unless the user explicitly asks to publish that material. Run demos in a temporary profile.
 
 ## 2. Defaults
 

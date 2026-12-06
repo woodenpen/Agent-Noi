@@ -8,7 +8,9 @@ import { fileURLToPath } from "node:url";
 import { Store } from "../packages/core/src/store.ts";
 import { workStatus } from "../packages/core/src/work-plan.ts";
 
-const [endpoint, model] = process.argv.slice(2).filter((a) => a !== "--");
+const [endpoint, model, option, ...words] = process.argv.slice(2).filter((a) => a !== "--");
+const requested = words.join(" ").trim();
+assert(option === undefined || (option === "--goal" && requested), 'Use --goal "your text task".');
 assert(endpoint && model, "Supply the loopback /v1 endpoint and model alias.");
 const url = new URL(endpoint);
 assert(
@@ -62,10 +64,17 @@ try {
   );
   const cli = fileURLToPath(new URL("../packages/cli/bin/agentherd.ts", import.meta.url));
   const results = [];
-  for (const c of goals) {
+  const cases = requested ? [{ name: "custom", goal: requested, file: undefined }] : goals;
+  for (const c of cases) {
     const call = spawnSync(
       process.execPath,
-      [cli, "team", "do", ...(c.file ? ["--file", c.file, "--"] : []), c.goal],
+      [
+        cli,
+        "team",
+        "do",
+        ...(c.file ? ["--file", c.file, "--"] : requested ? ["--text"] : []),
+        c.goal,
+      ],
       {
         env: { ...process.env, AGENTHERD_HOME: home },
         encoding: "utf8",
@@ -77,6 +86,8 @@ try {
     const db = Store.open(join(home, "herd.db"));
     try {
       const r = db.workTeams.recent().find((r) => r.goal === c.goal);
+      if (requested && (call.status !== 0 || !r || workStatus(r) !== "delivered"))
+        process.exitCode = 1;
       results.push({
         ...c,
         exit: call.status,

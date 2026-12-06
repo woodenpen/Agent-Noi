@@ -1,4 +1,4 @@
-/** Optional end-to-end qualification. Feed notes are authored descriptions of public papers. */
+/** Optional end-to-end qualification. Uses synthetic notices from two venues, a help desk and a software release. */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -22,42 +22,42 @@ const baseUrl = url.href.replace(/\/$/, "");
 const sources = [
   {
     id: 1,
-    title: "VideoDPO",
-    body: "VideoDPO uses an automatic preference score to rank video pairs.",
-    link: "https://arxiv.org/abs/2412.14167",
+    title: "North Hall",
+    body: "The accessible entrance at North Hall is on King Street.",
+    link: "https://notices.example/north-hall",
   },
   {
     id: 2,
-    title: "Improving Video Generation with Human Feedback",
-    body: "Human preference judgments are used to train a video reward model.",
-    link: "https://arxiv.org/abs/2501.13918",
+    title: "South Hall",
+    body: "The accessible entrance at South Hall is beside the courtyard.",
+    link: "https://notices.example/south-hall",
   },
   {
     id: 3,
-    title: "Dense Passage Retrieval",
-    body: "Two encoders retrieve evidence passages for open-domain question answering.",
-    link: "https://arxiv.org/abs/2004.04906",
+    title: "Printer service",
+    body: "Printing resumes on Monday after routine maintenance.",
+    link: "https://notices.example/printers",
   },
   {
     id: 4,
-    title: "MemGPT",
-    body: "A memory hierarchy manages conversational context across interactions.",
-    link: "https://arxiv.org/abs/2310.08560",
+    title: "Desktop release",
+    body: "The desktop update exports orders as CSV.",
+    link: "https://notices.example/desktop",
   },
   {
     id: 5,
-    title: "Reflexion",
-    body: "The agent stores verbal feedback in episodic memory across trials.",
-    link: "https://arxiv.org/abs/2303.11366",
+    title: "Mobile release",
+    body: "The mobile update exports orders as plain text.",
+    link: "https://notices.example/mobile",
   },
 ];
-const video = "How does each paper obtain its video preference signal?";
+const entrance = "Where is the accessible entrance at each venue?";
 const cases = [
-  { name: "video pair", question: video, ids: [1, 2], expected: [1, 2] },
-  { name: "video with distractor", question: video, ids: [1, 3], expected: [1] },
+  { name: "two venues", question: entrance, ids: [1, 2], expected: [1, 2] },
+  { name: "venue and unrelated notice", question: entrance, ids: [1, 3], expected: [1] },
   {
-    name: "agent memory",
-    question: "What information do these agents retain in memory?",
+    name: "export formats",
+    question: "Which export formats are available in each release?",
     ids: [4, 5],
     expected: [4, 5],
   },
@@ -175,14 +175,14 @@ try {
       )
       .join("")}</channel></rss>`,
   );
-  assert.equal(run(["brief", "import", "https://demo.example/publications", file]).status, 0);
+  assert.equal(run(["brief", "import", "https://demo.example/notices", file]).status, 0);
   const results = [];
   for (const c of cases) {
     const single = await singlePass(
       c.question,
       sources.filter((s) => c.ids.includes(s.id)),
     );
-    const command = run(["team", "start", "--model", c.ids.join(","), c.question]);
+    const command = run(["team", "compare", "start", "--model", c.ids.join(","), c.question]);
     if (command.error) throw command.error;
     const id = /\/team show ([\da-f-]{36})/.exec(command.stdout)?.[1];
     assert(id, command.stdout);
@@ -224,7 +224,7 @@ try {
       {
         model,
         fixture:
-          "Five authored short descriptions of public papers, three questions. Exact source set checks citation coverage, not semantic correctness.",
+          "Five synthetic notices, three questions. Exact source set checks citation coverage, not semantic correctness.",
         cases: results,
       },
       null,

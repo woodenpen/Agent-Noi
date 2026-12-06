@@ -1,10 +1,25 @@
 # Agent-Noi
 
-[简体中文](README.zh-CN.md)
+[简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Run your own task](docs/quickstart.md)
 
 Agent-Noi is a personal assistant for desktop and Feishu. It remembers how you like to work, can delegate a goal to several agents, and follows up when a source you chose changes something you were counting on.
 
-Start with a fresh local profile and supply your own goal, materials and preferences. These requests use the same runtime.
+## Quick start
+
+Install Git and Node.js 22.18 or later. If you need pnpm, run `npm install --global pnpm@11.18.0` to get the project version. These commands work in Windows PowerShell as well.
+
+```sh
+git clone https://github.com/woodenpen/Agent-Noi.git
+cd Agent-Noi
+pnpm install --frozen-lockfile
+pnpm noi:demo
+```
+
+After installation the demo runs offline. It uses preset plans and text replies. Look for the Tuesday invitation, then `Total: 70` from a Markdown report that a worker wrote in a temporary folder. To see a change of plan, run `pnpm noi:follow-demo`. The organizer moves a review to Wednesday. When the owner confirms and resumes, the schedule runs again and the exhibit label is reused.
+
+To give Noi **your own request**, connect a local model in the terminal or open the desktop app and pair Feishu/Lark. [First task, model setup and file delivery](docs/quickstart.md)
+
+## What you can ask
 
 | What you ask | What you can inspect |
 | --- | --- |
@@ -29,26 +44,7 @@ Ask a question, hand one task to a worker, or give the assistant a goal with sev
 
 The planner names each deliverable and its dependencies. Among ready steps, the scheduler starts the longest remaining chain first, with up to four steps in flight. Each worker sees the shared goal and the results its step depends on. A tool step can use an installed ACP worker in a chosen folder. When you declare a file, Noi checks its path and size on disk. Step results are saved in SQLite so you can inspect them later, resume a run, or revise one branch. [Task commands and file example](docs/personal-task-teams.md)
 
-## Try it locally
-
-From the repository root, with Node.js 22.18+ and pnpm, replay scheduling, writing, file delivery and a change of plan.
-
-```sh
-pnpm install --frozen-lockfile
-pnpm noi:demo
-pnpm noi:follow-demo
-```
-
-The demos use synthetic inputs and fixed text replies in temporary folders. The file example starts an ACP subprocess and checks the report it writes. With a loopback model service you can also supply a goal of your own. [Try your own goal](docs/personal-task-teams.md#try-your-own-goal)
-
-To run your own tasks on Windows or macOS, start the desktop app and follow setup to choose a model service and connect Feishu or Lark.
-
-```sh
-pnpm --filter @agentherd/desktop fetch-agents
-pnpm --filter @agentherd/desktop start
-```
-
-[Capability inventory, evidence and open questions](docs/personal-agent-capabilities.md) · [Subscription brief](docs/subscriptions.md) · [Supported workers](docs/spec/03-agents.md)
+[Capabilities and their implementation](docs/personal-agent-capabilities.md) · [Subscriptions](docs/subscriptions.md) · [Documentation](docs/README.md)
 
 ## License and credits
 

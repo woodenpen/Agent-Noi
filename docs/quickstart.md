@@ -1,0 +1,74 @@
+# Run your first task with Agent-Noi
+
+[简体中文](quickstart.zh-CN.md) · [Installation and offline demo](../README.md#quick-start)
+
+After the installation on the home page, open a terminal in `Agent-Noi`. Try your own prompt with a local model. For ongoing conversations, personal memory and notifications, use the desktop app and Feishu.
+
+## Try a prompt with a local model
+
+This example uses a local OpenAI Chat Completions server that accepts requests without a key. If one is already running, open its `/v1/models` address in a browser and note a model `id`. For example, to start llama.cpp, open a separate terminal and replace `model.gguf` with the path to your weights. On Windows, use `.\llama-server.exe` when running from the executable's folder. [llama.cpp downloads](https://github.com/ggml-org/llama.cpp/releases) · [Example Qwen GGUF weights](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF)
+
+```sh
+llama-server -m "model.gguf" --alias noi-local --host 127.0.0.1 --port 8080 --ctx-size 8192
+```
+
+Leave the server running. From the repository terminal, submit a goal. Substitute your server's address and model ID if they differ.
+
+```sh
+pnpm noi:work-live http://127.0.0.1:8080/v1 noi-local --goal "We need 18 cups and have 11. Draft a one-sentence request to buy the missing cups."
+```
+
+Find `status` and `steps` in the printed result. Each step lists its dependencies in `needs` and the text it returned in `output`. Check that the request asks for **7 cups**. Replace the quoted goal with your own facts and request to try another task. This command runs text tasks in a fresh temporary profile and removes it on exit.
+
+### Keep your tasks between terminal sessions
+
+With the same local service running, register it once and choose the Herder model. The example server accepts requests without a key. At the key prompt, press Ctrl+Z then Enter on Windows, or Ctrl+D on macOS, to finish empty input.
+
+```sh
+node packages/cli/bin/agentherd.ts model add-compatible local --base-url http://127.0.0.1:8080/v1 --models noi-local
+node packages/cli/bin/agentherd.ts model use herder local/noi-local
+node packages/cli/bin/agentherd.ts model test local/noi-local
+```
+
+Now submit a task. You can close the terminal and find it later with `team list`. Replace `ID` on the last line with the task ID from the output.
+
+```sh
+node packages/cli/bin/agentherd.ts team do --text "We need 18 cups and have 11. Draft a one-sentence request to buy the missing cups."
+node packages/cli/bin/agentherd.ts team list
+node packages/cli/bin/agentherd.ts team show ID
+```
+
+## Work from the desktop or Feishu
+
+On Windows or macOS, start the app from the repository terminal. The first launch prepares Electron and builds the interface.
+
+```sh
+pnpm --filter @agentherd/desktop start
+```
+
+1. The current source build opens with a welcome screen labeled AgentHerd. Start setup, choose your name and desktop figure, then scan the QR code with your Feishu or Lark account. You can explore settings first. Desktop conversations need a completed pairing.
+2. Add a model service you can access. For the local server above, add a custom service with its address and model ID and leave the key empty. Select the Herder model and test it.
+3. Click the desktop figure to chat or message the paired bot in Feishu. Tell it “Use a numbered list when you recap work for me.” Then send this task **in chat**.
+
+```text
+/team do --text Our release adds CSV export and fixes text contrast in dark mode. Draft a customer update and a separate acceptance checklist for QA.
+```
+
+Check that both deliverables cover the two supplied changes. Find the task ID with `/team list`. Use `/team show ID STEP` to read one step's original output and `/team recap ID` to get excerpts in your current reply style.
+
+### Ask a worker to deliver a file
+
+Make a test folder with a `notes.txt` containing a few meeting decisions. File tasks need a working agent with a model and a selected folder. Check available workers on the Agents page. To install the bundled Pi and Codex workers from source, run `pnpm --filter @agentherd/desktop fetch-agents` from the repository terminal, then start the desktop app.
+
+Send the first line in chat and get the plan ID before sending the second. Replace `ID` with that ID and `FOLDER` with the absolute path to the test folder. The example uses a configured `pi` worker.
+
+```text
+/team plan --file summary.md -- Read notes.txt in the selected folder and write three meeting decisions to summary.md.
+/team run ID --agent pi --dir FOLDER
+```
+
+Open `summary.md` in the selected folder to check the content. The step record includes the verified file path and size. If a task stops, use `/team show ID` to find the waiting step and its reason. [Task commands, recovery and goal follow-ups](personal-task-teams.md)
+
+### If a download stops
+
+The first desktop launch needs the Electron binary. The separate `fetch-agents` command gets workers from GitHub Releases and npm. If the terminal reports `ECONNRESET`, check that the terminal can reach the relevant release host. On Windows with Node.js 24 and an HTTP proxy, set `$env:HTTPS_PROXY` and `$env:HTTP_PROXY` to your proxy address in the current PowerShell session, set `$env:NODE_USE_ENV_PROXY = '1'`, then retry `fetch-agents`. The installer reuses verified worker installations. You can use the terminal workflow above for text tasks in the meantime.

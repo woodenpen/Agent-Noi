@@ -1,10 +1,25 @@
 # Agent-Noi
 
-[English](README.md)
+[English](README.md) · [快速开始](#快速开始) · [提交第一个任务](docs/quickstart.zh-CN.md)
 
 Agent-Noi 是运行在桌面和飞书上的个人助手。它能记住你的工作习惯，把一个目标分给多个子代理，还能在你关注的消息影响原计划时，带着依据回来找你。
 
-新建本地档案后，由你提供目标、材料和偏好。同一套运行时可以处理下面这些任务。
+## 快速开始
+
+准备好 Git 和 Node.js 22.18 或更高版本。如果还没有 pnpm，运行 `npm install --global pnpm@11.18.0` 装好项目指定的版本。以下命令也适用于 Windows PowerShell。
+
+```sh
+git clone https://github.com/woodenpen/Agent-Noi.git
+cd Agent-Noi
+pnpm install --frozen-lockfile
+pnpm noi:demo
+```
+
+装好依赖后即可离线演示。程序使用预设计划和文本回复，你会先看到约在周二的邀请，再看到工作代理在临时目录写出的 Markdown 报告，里面有一行 `Total: 70`。接着运行 `pnpm noi:follow-demo` 可以看一次改期。主办方将评审提前到周三，用户确认并恢复执行后，日程重新生成，展签沿用原稿。
+
+想**输入自己的任务**，可以在终端接本机模型，也可以启动桌面应用并绑定飞书或 Lark。[配置模型、提交第一个任务、交付文件](docs/quickstart.zh-CN.md)
+
+## 可以交给它什么
 
 | 你交代的事 | 可以验收的结果 |
 | --- | --- |
@@ -29,26 +44,7 @@ Agent-Noi 是运行在桌面和飞书上的个人助手。它能记住你的工�
 
 主管列出每步要交付什么、依赖谁的结果。调度器从已经就绪的步骤里优先派发后续依赖链更长的任务，最多并行四步。子代理收到共同目标和直接前序的产物。需要工具的步骤可以交给指定的 ACP 工作代理，在选定目录中执行。声明了输出文件时，系统会到磁盘上核对路径和大小。每步结果保存在 SQLite 中，隔天回来可以查看、继续执行或只修改一条分支。[任务命令与文件交付示例](docs/personal-task-teams.md)
 
-## 在本机试用
-
-准备 Node.js 22.18+ 和 pnpm，在仓库根目录运行以下命令，可以重放约时间、写更新说明、生成文件和跟进改期的过程。
-
-```sh
-pnpm install --frozen-lockfile
-pnpm noi:demo
-pnpm noi:follow-demo
-```
-
-演示在临时目录使用虚构数据和预设的文本回复，文件示例会实际启动 ACP 子进程并检查报告内容。连接本机模型后，也可以给它任意新任务。[用自己的目标验证](docs/personal-task-teams.md#try-your-own-goal)
-
-要处理自己的任务，在 Windows 或 macOS 启动桌面端，按向导选择模型服务、连接飞书或 Lark。
-
-```sh
-pnpm --filter @agentherd/desktop fetch-agents
-pnpm --filter @agentherd/desktop start
-```
-
-[完整功能、实现依据与能力边界](docs/personal-agent-capabilities.md) · [订阅简报](docs/subscriptions.md) · [可接入的工作代理](docs/spec/03-agents.md)
+[功能与实现依据](docs/personal-agent-capabilities.md) · [订阅简报](docs/subscriptions.md) · [文档目录](docs/README.md)
 
 ## 许可与致谢
 

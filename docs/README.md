@@ -1,4 +1,12 @@
-# AgentHerd docs
+# Agent-Noi documentation
+
+Start with the [installation and demo](../README.md#quick-start), then [run your own task](quickstart.md). [中文快速上手](quickstart.zh-CN.md)
+
+- [Task teams](personal-task-teams.md) covers plans, file outputs, resuming work and changes to a goal.
+- [Personal assistant capabilities](personal-agent-capabilities.md) describes memory, follow-ups and how each feature is implemented.
+- [Subscriptions](subscriptions.md) explains sources, briefs and feedback.
+
+## For contributors
 
 | Folder | Answers | Who writes it |
 | --- | --- | --- |

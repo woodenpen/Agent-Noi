@@ -6,10 +6,10 @@ import { join } from "node:path";
 import { FakeChannel } from "../packages/channel-fake/src/index.ts";
 import { Herd } from "../packages/core/src/herd.ts";
 import type { Letter } from "../packages/core/src/mailbox.ts";
-import type { ModelSettings, SecretStore } from "../packages/core/src/models.ts";
 import { Store } from "../packages/core/src/store.ts";
 import type { TeamModel } from "../packages/core/src/team-model.ts";
 import { createWorkPlan, type WorkPacket, workStatus } from "../packages/core/src/work-plan.ts";
+import { localDemoModel } from "./noi-demo-model.ts";
 
 const [endpoint, alias] = process.argv.slice(2).filter((a) => a !== "--");
 const dir = mkdtempSync(join(tmpdir(), "noi-follow-demo-"));
@@ -63,34 +63,7 @@ const herd = new Herd({
 try {
   if (endpoint || alias) {
     assert(endpoint && alias, "Supply both a local /v1 endpoint and its model alias.");
-    const url = new URL(endpoint);
-    assert(
-      url.protocol === "http:" &&
-        ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) &&
-        !url.username &&
-        !url.password,
-    );
-    // Load the desktop provider only for live inference. The offline replay runs without it.
-    const {
-      teamModel,
-    }: { teamModel: (settings: ModelSettings, keys: SecretStore) => TeamModel | undefined } =
-      await import(new URL("../packages/herder/src/models.ts", import.meta.url).href);
-    live = teamModel(
-      {
-        services: [
-          {
-            id: "local-demo",
-            name: "Loopback",
-            kind: "openai-compatible",
-            baseUrl: url.href.replace(/\/$/, ""),
-            models: [alias],
-          },
-        ],
-        roles: { herder: { serviceId: "local-demo", model: alias } },
-      },
-      { get: () => undefined, set() {}, delete() {} },
-    );
-    assert(live, "Local model could not be configured.");
+    live = await localDemoModel(endpoint, alias);
   }
   await herd.start();
   const box = herd.mailbox;

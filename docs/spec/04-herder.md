@@ -9,7 +9,8 @@ Applied ADRs: [0003](../adr/0003-herder-on-pi-agent-core.md), [0007](../adr/0007
 [0112](../adr/0112-zcode-the-owners-own-account-behind-zcode-acp.md),
 [0113](../adr/0113-personal-research-brief.md),
 [0114](../adr/0114-cited-research-teams.md),
-[0115](../adr/0115-general-personal-task-teams.md).
+[0115](../adr/0115-general-personal-task-teams.md), [0116](../adr/0116-team-revisions-and-goal-follow-ups.md),
+[0117](../adr/0117-owner-recaps-of-team-deliveries.md).
 
 AgentHerd has three roles:
 
@@ -774,3 +775,7 @@ dependent steps receive its receipt. See [ADR 0115](../adr/0115-general-personal
 The owner can bind an active source to one unfinished goal, see the bindings, mute a source or change a step directly. The supervisor can use `team_follow` and `team_revise` on a fresh owner turn. A new notice may lead to a quoted question. The owner chooses whether to revise, skip or mute. An unanswered suggestion expires. Accepting changes updates the plan and leaves launching the revised steps to the owner. A revision preserves independent deliveries and requires inspection before repeating an external action.
 
 A team launch may assign different installed workers to individual tool steps. On a conversational turn these must be named by the owner. Assignments survive restart. [ADR 0116](../adr/0116-team-revisions-and-goal-follow-ups.md)
+
+### A personal recap of completed work
+
+On request, `team_recap` or `/team recap ID` reads the saved terminal outputs. The current global profile field for reply style can guide excerpt selection, order and layout. The host verifies each excerpt against its source step and supplies links back through the show command. Invalid model output yields a local excerpt view. A recap leaves all worker results, receipts and attempt counts intact. [ADR 0117](../adr/0117-owner-recaps-of-team-deliveries.md)

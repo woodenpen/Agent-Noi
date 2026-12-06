@@ -55,6 +55,7 @@ import { type CoreTexts, coreTexts } from "./texts.ts";
 import { WaitWatch } from "./waiting.ts";
 import { Watchdog } from "./watchdog.ts";
 import { createWorkPlan } from "./work-plan.ts";
+import { recapWork } from "./work-recap.ts";
 import { reviseWork } from "./work-revision.ts";
 import { Workspaces } from "./workspace.ts";
 
@@ -280,6 +281,14 @@ export class Herd {
       reviseWork: (id, key, text) =>
         describeWork(reviseWork(this.store, id, key, { text }), this.opts.locale ?? DEFAULT_LOCALE),
       followWork: (id, source, on) => bindGoalSource(this.store, id, source, on).name,
+      recapWork: (id, signal) =>
+        recapWork(
+          this.store,
+          id,
+          this.opts.locale ?? DEFAULT_LOCALE,
+          this.opts.teamModel ?? this.opts.researchTeamModel,
+          signal,
+        ),
       readWork: (id, key) => {
         const locale = this.opts.locale ?? DEFAULT_LOCALE;
         if (!id) return listWork(this.store, locale);

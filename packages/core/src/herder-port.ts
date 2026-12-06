@@ -125,6 +125,7 @@ export interface HerderPlugins {
 export interface HerderHost {
   planWork?(definition: import("./work-plan.ts").WorkDefinition): string;
   readWork?(id?: string, key?: string): string;
+  recapWork?(id: string, signal?: AbortSignal): Promise<string>;
   launchWork?(
     id: string,
     dir?: string,

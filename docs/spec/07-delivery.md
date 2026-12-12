@@ -189,3 +189,9 @@ A team delivers a JSON record and a letter after an internal preparation step. T
 ### E2E-NOI-DESKTOP — Work without pairing a chat account
 
 Start with a fresh profile. The host accepts a desktop command, saves the owner's preferred name and schedules a timer before any remote adapter is created. Pair and unlink a test bot. The original host, timer and profile remain available and the desktop still answers. A different account or a replaced bot cannot answer an owner card. Local approvals keep their original provenance. [Host lifecycle](../../packages/host/test/host.test.ts) · [Transport and cards](../../packages/host/test/pet.test.ts)
+
+### E2E-NOI-QQBOT — Continue the desktop conversation in QQ
+
+Start a local host with a test DSH profile or scan for a bot. Send the displayed code in a private chat. Verify that only the paired sender can submit a command, see a text reply and answer a current choice. A group, a duplicate event and a replaced connection start no work. If the model returns an empty direct answer, the owner gets a retry prompt. Pause, restart and resume. Unlink QQ while desktop and Feishu remain usable. Check that the DSH file stays intact and that a scanned secret is removed on unlink.
+
+[Host and pairing](../../packages/host/test/qqbot.test.ts) · [Text channel](../../packages/channel-qqbot/test/channel.test.ts) · [Empty replies](../../packages/herder/test/herder.test.ts)

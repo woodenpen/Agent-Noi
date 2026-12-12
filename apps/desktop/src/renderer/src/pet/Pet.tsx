@@ -1166,7 +1166,7 @@ export function Pet() {
           disabled={offline}
           placeholder={
             offline
-              ? "连上飞书后才能说话"
+              ? "正在连接本机助手…"
               : (suggestion ??
                 (drops.length > 0 ? "说点什么，或直接发送" : "跟主管说…（可以把文件拖到我身上）"))
           }
@@ -1288,7 +1288,7 @@ export function Pet() {
               cardsPage
             ) : entries.length === 0 ? (
               <div className="pet-empty">
-                还没有和主管的对话。在这里或飞书里说的话都会出现在这儿。
+                可以从这里开始对话，也可以在已绑定的 QQ 或飞书中继续。
               </div>
             ) : (
               entries.map((entry, i) => {

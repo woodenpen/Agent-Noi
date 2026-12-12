@@ -31,7 +31,7 @@ export const LINE_BODY_MAX_LINES = 6;
 
 export type OwnerAnswer = "allow" | "deny";
 /** Assigned at the inbound boundary, not taken from the message. */
-export type OwnerInputSource = "channel" | "local";
+export type OwnerInputSource = "channel" | "local" | "companion";
 /** What the owner can do with an item: answer it, or leave it ("先不管": not done). */
 type OwnerAction = OwnerAnswer | "skip";
 

@@ -18,6 +18,7 @@
   "dependencies": {
     "@agentherd/acp-client": "workspace:*",
     "@agentherd/channel-feishu": "workspace:*",
+    "@agentherd/channel-qqbot": "workspace:*",
     "@agentherd/core": "workspace:*",
     "@agentherd/herder": "workspace:*",
     "@agentherd/pi-acp": "workspace:*",

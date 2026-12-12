@@ -22,6 +22,7 @@ export interface PluginEntry {
 
 export interface CliConfig {
   channel?: ChannelBinding;
+  qqBot?: { source: "scan" | "dsh"; binding: ChannelBinding; paused?: boolean };
   mode?: Mode;
   /** Language of channel texts: "zh-CN" (default) or "en". */
   locale?: Locale;
@@ -102,7 +103,7 @@ function writeSecrets(home: string, secrets: Record<string, string>): void {
 
 /**
  * Secrets in `<home>/secrets.json`, readable only by the user (mode 600). Accounts are
- * `feishu:<appId>`, `model:<serviceId>` and `composio` (the owner's Composio API key).
+ * `feishu:<appId>`, `qqbot:<appId>`, `model:<serviceId>` and `composio` (the owner's Composio API key).
  */
 export function secretFile(home: string): SecretStore {
   return {

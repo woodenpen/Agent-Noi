@@ -76,7 +76,7 @@ export function FeishuSection() {
         {channel.bound && (
           <Row
             title="解除本机绑定"
-            description="后续消息只送到桌面，正在执行的任务继续。"
+            description="停止向飞书发送消息，正在执行的任务继续。"
             trailing={
               <Button variant="secondary" onClick={() => void call((h) => h.disconnectFeishu())}>
                 解除绑定

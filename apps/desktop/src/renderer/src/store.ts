@@ -17,6 +17,7 @@ import type {
   PetView,
   PluginView,
   ProviderView,
+  QQBotState,
   RemoteHost,
   SetupState,
   SocialView,
@@ -90,6 +91,7 @@ interface AppState {
   docs: DocsTree | undefined;
   providers: ProviderView[];
   setup: SetupState | undefined;
+  qqBot: QQBotState | undefined;
   page: Page;
   /** The first-run flow covers the window. */
   firstRun: boolean;
@@ -158,6 +160,7 @@ export const useApp = create<AppState>()((set, get) => ({
   docs: undefined,
   providers: [],
   setup: undefined,
+  qqBot: undefined,
   page: hashPage() ?? "chat",
   // "#onboarding" opens the first run at once, for previews and screenshots.
   firstRun: window.location.hash === "#onboarding",
@@ -272,6 +275,9 @@ function applyEvent(event: HostEvent): void {
       break;
     case "login":
       useApp.setState({ login: event.data });
+      break;
+    case "qqbot":
+      useApp.setState({ qqBot: event.data });
       break;
     case "setup":
       useApp.setState({ setup: event.data });

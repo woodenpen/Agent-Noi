@@ -630,6 +630,19 @@ export class Herder implements HerderPort {
       return;
     }
     const raw = this.turn.asked ? "" : this.lastReply();
+    // A direct request that ended immediately with an empty generation otherwise looks
+    // like a lost chat message. A tool turn may already have delivered its own result.
+    if (
+      job.kind === "owner" &&
+      job.resumedAt === undefined &&
+      raw === "" &&
+      !this.turn.asked &&
+      this.agent.state.messages.at(-2)?.role === "user"
+    ) {
+      this.save();
+      await this.host.alert(this.host.texts.herderEmpty, false);
+      return;
+    }
     // A model that writes its tool calls as text (DeepSeek's DSML) must not reach the owner.
     const said = beforeToolMarkup(raw);
     if (said !== raw) this.host.audit("herder.reply.markup", { kind: job.kind });

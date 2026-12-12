@@ -78,6 +78,7 @@ export interface CoreTexts {
   /** A message longer than OWNER_TEXT_MAX: how much was left out and where the whole is (ADR 0083). */
   longMessage(more: number, path: string): string;
   runAccepted: (title: string) => string;
+  herderEmpty: string;
   herderFailed: (message: string) => string;
   /** The Herder now runs on another model (ADR 0037). */
   /** `fix`: the old model failed on its key, balance or request, which the owner must fix. */
@@ -314,6 +315,7 @@ const zh: CoreTexts = {
   help: HELP_ZH,
   noHerder: `还没有配置主管模型，现在只能用命令：\n${HELP_ZH}`,
   runAccepted: (title) => `已收到，正在启动：${title}`,
+  herderEmpty: "模型这次返回了空回复。可以重新发送消息，或用 /team list 查看任务。",
   herderFailed: (message) =>
     `主管这次没能回答：${message}\n重试也没用，请到模型页检查密钥、余额，或给主管换一个模型。固定命令仍然可用，发 /help 查看。`,
   herderSwitched: (to, why, fix) =>
@@ -531,6 +533,8 @@ const en: CoreTexts = {
   help: HELP_EN,
   noHerder: `No Herder model is configured yet. Commands:\n${HELP_EN}`,
   runAccepted: (title) => `Received, starting: ${title}`,
+  herderEmpty:
+    "The model returned an empty reply. Send the message again or use /team list to check your tasks.",
   herderFailed: (message) =>
     `The Herder could not answer: ${message}\nRetrying will not help; check the key or balance on the Models page, or give the Herder another model. Commands still work; send /help.`,
   herderSwitched: (to, why, fix) =>

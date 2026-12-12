@@ -208,6 +208,9 @@ later task gets and which counts as the owner allowing that step.
   Herder's instructions ([06-security.md](06-security.md)).
 - If the Herder fails (model error, invalid output), the owner gets a plain message and the
   fixed commands (`status`, relay buttons on the board) still work.
+- An empty first model response to a fresh owner message raises a single notice in the
+  conversation. The host leaves retries to the owner. A tool call or a scheduled quiet turn
+  can already have delivered its own result.
 
 ## 2. Following tasks
 

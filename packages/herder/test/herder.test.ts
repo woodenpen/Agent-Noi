@@ -254,6 +254,18 @@ describe("Herder", () => {
     expect(rec.said[0]).toBe("好了");
   });
 
+  it("tells the owner when a direct chat returned no text or tool call", async () => {
+    const { herder, rec, faux } = setup();
+    faux.setResponses([fauxAssistantMessage(""), fauxAssistantMessage("5")]);
+    herder.ownerMessage("八减三是多少？");
+    await herder.idle();
+    expect(rec.alerts).toEqual([{ text: expect.stringContaining("空回复"), retry: false }]);
+    expect(rec.said).toEqual([]);
+    herder.ownerMessage("请再算一次");
+    await herder.idle();
+    expect(rec.said).toEqual(["5"]);
+  });
+
   it("a connection error is retried quietly (ADR 0037)", async () => {
     const { herder, rec, faux } = setup();
     const err = () =>

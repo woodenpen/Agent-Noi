@@ -57,6 +57,19 @@ export interface ChannelStatus {
   error?: string;
 }
 
+export type QQBotAction = "scan" | "dsh" | "cancel" | "pause" | "resume" | "disconnect";
+
+/** Local setup UI only. The QR and the proof of ownership are never saved. */
+export interface QQBotState {
+  phase: "idle" | "scanning" | "connecting" | "pairing" | "connected" | "paused" | "failed";
+  bound: boolean;
+  source?: "scan" | "dsh";
+  appId?: string;
+  qrDataUrl?: string;
+  code?: string;
+  message?: string;
+}
+
 export interface HerderStatus {
   on: boolean;
   /** "service/model" when on. */
@@ -1231,6 +1244,8 @@ export interface HostApi {
   cancelSetup(): SetupState;
   disconnectFeishu(): Promise<HostStatus>;
   setupState(): SetupState;
+  /** Read the current QQ private chat or explicitly change its connection. */
+  qqBot(action?: QQBotAction): QQBotState;
   updateSettings(patch: SettingsPatch): HostStatus;
   /** The owner's models in tiers; the Herder reads them to pick a task's model (ADR 0028). */
   modelTiers(): ModelTiersView;
@@ -1393,6 +1408,7 @@ export const HOST_METHODS: readonly HostMethod[] = [
   "cancelSetup",
   "disconnectFeishu",
   "setupState",
+  "qqBot",
   "updateSettings",
   "modelTiers",
   "setModelTiers",
@@ -1473,6 +1489,7 @@ export type HostEvent =
   | { topic: "tasks"; data: TasksView }
   | { topic: "models"; data: ModelsView }
   | { topic: "setup"; data: SetupState }
+  | { topic: "qqbot"; data: QQBotState }
   | { topic: "agents"; data: AgentView[] }
   | { topic: "apps"; data: AppsView }
   | { topic: "socials"; data: SocialView[] }

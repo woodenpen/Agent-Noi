@@ -1,8 +1,8 @@
 # 05. Channels
 
-Applied ADRs: [0005](../adr/0005-channel-abstraction-feishu-first.md), [0019](../adr/0019-relay-verbatim-board-and-reports.md).
+Applied ADRs: [0005](../adr/0005-channel-abstraction-feishu-first.md), [0019](../adr/0019-relay-verbatim-board-and-reports.md), [0118](../adr/0118-desktop-owner-channel.md), [0119](../adr/0119-qqbot-owner-chat.md).
 
-Agent-Noi starts the supervisor on the local host. The main window and floating pet share its owner conversation. Feishu (including Lark) is an optional paired transport. Only the verified remote owner can submit remote input. Desktop input retains local provenance. Pairing, unlinking and reconnecting a bot leave the supervisor and its work running. Local-only deliveries stay on the desktop when a bot is paired later. [Desktop owner channel](../adr/0118-desktop-owner-channel.md)
+Agent-Noi starts the supervisor on the local host. The main window and floating pet share its owner conversation. Feishu (including Lark) and QQ private chat are optional. Only the verified remote owner can submit remote input. Desktop input retains local provenance. Pairing, unlinking and reconnecting a bot leave the supervisor and its work running. Local-only deliveries stay on the desktop when a bot is paired later. [Desktop owner channel](../adr/0118-desktop-owner-channel.md)
 
 ## 1. Channel interface
 
@@ -14,7 +14,7 @@ interface Channel {
   start(binding: ChannelBinding, sink: InboundSink): Promise<void>;
   stop(): Promise<void>;
   send(view: View): Promise<MessageRef>;
-  update(ref: MessageRef, view: View): Promise<void>; // in place, no new notification
+  update(ref: MessageRef, view: View): Promise<void>; // in place when supported, otherwise a new text version
   pin(ref: MessageRef): Promise<void>;
 }
 
@@ -57,7 +57,7 @@ message format. A channel without buttons must still work: the user replies with
 on `status` instead.
 
 Only messages from the owner are accepted. Every channel binding stores the owner's id;
-inbound messages from anyone else are dropped and logged.
+the channel drops other senders or the inbox drops and audits them.
 
 ## 2. What the owner sees
 
@@ -179,7 +179,20 @@ with its title and description under it). A picture that cannot be read or uploa
 `im:resource`, too big) is named by its path and not tried again for 10 minutes; the reason
 goes to the host log. A Markdown image on the web becomes a link.
 
-## 4. Adding a channel
+## 4. QQ private chat
+
+In Settings, scan with mobile QQ or reuse the desktop DSH bot after pausing its plugin.
+The desktop shows a one-time code when the gateway is ready. Send the whole code in
+a private message within five minutes. The channel saves the verified sender for this app.
+It accepts only that sender's private text and drops repeated message IDs within its recent window.
+
+The assistant sends new replies, reports and ordinary questions as text. Answer a numbered
+choice with `选 <code> <number>`. Replacing or answering a card retires the old choices.
+Use `status` to get a new board. Proactive delivery depends on QQ's limits. If a message
+cannot be sent, the desktop still shows the result. Resuming starts with new deliveries.
+Pause persists until the owner resumes or unlinks. The host keeps running during either action.
+
+## 5. Adding a channel
 
 A new channel is a package `channel-<id>` that implements the interface, plus a setup page
 in the desktop app. It must pass the shared channel contract tests (send, update, owner

@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Run your own task](docs/quickstart.md)
 
-Agent-Noi is a personal assistant that runs on your computer. Chat in the desktop app, or connect Feishu to receive messages and approvals on your phone. It remembers how you like to work, can delegate a goal to several agents, and follows up when a source you chose changes something you were counting on.
+Agent-Noi is a personal assistant that runs on your computer. Chat on the desktop, in a QQ bot private chat or in Feishu. It remembers how you like to work, can delegate a goal to several agents, and follows up when a source you chose changes something you were counting on.
 
 ## Quick start
 
@@ -15,7 +15,7 @@ pnpm install --frozen-lockfile
 pnpm noi:desktop
 ```
 
-Choose a supervisor model and open **对话** (Chat). For a local model, select **自定义服务** (Custom service) and enter its endpoint and model ID. To chat from your phone, pair a bot under **设置 → 飞书 · 可选** (Settings → Feishu).
+Choose a supervisor model and open **对话** (Chat). For a local model, select **自定义服务** (Custom service) and enter its endpoint and model ID. To chat from your phone, open **设置** (Settings) and choose QQ or Feishu. QQ supports a new QR connection or a bot already configured in DeepSeek Harness (DSH) Desktop. [Pair a phone](docs/quickstart.md#continue-from-your-phone-optional)
 
 Run `pnpm noi:demo` for an offline example with a preset plan and text replies. Look for the Tuesday invitation, then `Total: 70` from a Markdown report that a worker wrote in a temporary folder. To see a change of plan, run `pnpm noi:follow-demo`. The organizer moves a review to Wednesday. When the owner confirms and resumes, the schedule runs again and the exhibit label is reused.
 

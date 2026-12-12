@@ -43,6 +43,7 @@ import type {
   PluginCatalogEntry,
   PluginPreview,
   PluginView,
+  QQBotState,
   RemoteHost,
   SetupState,
   SocialView,
@@ -472,6 +473,7 @@ function installFakeBridge(): void {
   };
 
   let setup: SetupState = { phase: "idle" };
+  let qqBot: QQBotState = { phase: "idle", bound: false };
   let memory: MemoryView = sampleMemory();
   let apps: AppsView =
     sim === "ready"
@@ -1635,6 +1637,15 @@ function installFakeBridge(): void {
       return delay(setup);
     },
     setupState: () => delay(setup),
+    qqBot: (action) => {
+      if (action === "scan")
+        qqBot = { phase: "scanning", source: "scan", bound: false, qrDataUrl: PLACEHOLDER_QR };
+      if (action === "dsh")
+        qqBot = { phase: "failed", bound: false, message: "请在桌面应用中连接 DSH。" };
+      if (action === "cancel" || action === "disconnect") qqBot = { phase: "idle", bound: false };
+      if (action) emit({ topic: "qqbot", data: structuredClone(qqBot) });
+      return delay(qqBot);
+    },
     modelTiers: () => delay(tiersView()),
     setModelTiers: (tiers) => {
       placed = tiers;

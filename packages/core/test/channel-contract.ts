@@ -11,6 +11,8 @@ import { Store } from "../src/store.ts";
 export interface ChannelDriver {
   channel: Channel;
   binding: ChannelBinding;
+  /** A transport may discard strangers before their data reaches the inbox. */
+  filtersNonOwners?: boolean;
   /** Plays a button tap on the card with `ref`. */
   tap(ref: MessageRef, target: string, action: string, from: string): Promise<void>;
   /** Plays a text message. */
@@ -74,13 +76,15 @@ export function channelContract(name: string, makeDriver: () => Promise<ChannelD
       await driver.channel.stop();
     });
 
-    it("update changes the same message in place", async () => {
+    it("update edits the message or posts a replacement on text-only transports", async () => {
       const { driver } = await setup();
       const view: View = { kind: "text", text: "first" };
       const ref = await driver.channel.send(view);
       const before = driver.sentCount();
       await driver.channel.update(ref, { kind: "text", text: "second" });
-      expect(driver.sentCount()).toBe(before);
+      expect(driver.sentCount()).toBe(
+        driver.channel.capabilities.includes("update-message") ? before : before + 1,
+      );
       expect(driver.shown(ref)).toContain("second");
       await driver.channel.stop();
     });
@@ -101,7 +105,7 @@ export function channelContract(name: string, makeDriver: () => Promise<ChannelD
       await driver.tap(ref, "i1", "allow", "someone-else");
       expect(answers).toEqual([]);
       expect(driver.shown(ref)).not.toContain("Allowed by you");
-      expect(store.auditRows("inbound.dropped")).toHaveLength(1);
+      expect(store.auditRows("inbound.dropped")).toHaveLength(driver.filtersNonOwners ? 0 : 1);
       await driver.channel.stop();
     });
 

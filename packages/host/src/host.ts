@@ -123,6 +123,8 @@ import type {
   ProbeTarget,
   ProfileFieldName,
   ProviderView,
+  QQBotAction,
+  QQBotState,
   SettingsPatch,
   SetupState,
   SocialKind,
@@ -189,6 +191,7 @@ import { PluginStore, type RunningServer } from "./plugins.ts";
 import { probeModels } from "./probe.ts";
 import { availableProfiles } from "./profiles.ts";
 import { withSystemProxy } from "./proxy.ts";
+import { QQLink, type QQOptions } from "./qqbot.ts";
 import { RuntimeStore } from "./runtimes.ts";
 import { combineApps, Socials } from "./socials.ts";
 import { type VerifyOptions, verifyProfile } from "./verify.ts";
@@ -217,6 +220,8 @@ export interface HostOptions {
   secrets: SecretStore;
   /** Builds the chat channel. The desktop app and the CLI pass the Feishu channel. */
   createChannel: (locale: Locale) => Channel;
+  /** Substitute the QQ service boundary for offline tests. */
+  qq?: Pick<QQOptions, "gateway" | "scan">;
   env?: Record<string, string>;
   /** Also offer the mock profile with this script. */
   script?: string;
@@ -282,6 +287,7 @@ export class Host implements HostApi {
   /** Local vector model for memory search, made once and kept across herd restarts. */
   private embedder: LocalEmbedder | undefined;
   private readonly desktop: DesktopChannel;
+  private readonly qq: QQLink;
   private herderReason: string | undefined;
   private herderRef: string | undefined;
   /** The running or last subscription sign-in (ADR 0068). */
@@ -352,10 +358,18 @@ export class Host implements HostApi {
       keep: (ref, view) =>
         this.herd?.store.putOwnerCard(ref, view, view.kind === "report" ? view.taskId : undefined),
     });
+    this.qq = new QQLink({
+      home: opts.home,
+      userHome: opts.userHome ?? homedir(),
+      secrets: opts.secrets,
+      changed: (data) => this.emit({ topic: "qqbot", data }),
+      ...opts.qq,
+    });
     this.desktop = new DesktopChannel(
       this.petFeed,
       () => this.emitStatus(),
       () => this.reconnect(),
+      this.qq,
     );
     this.socialList = new Socials({
       home: opts.home,
@@ -1967,6 +1981,10 @@ export class Host implements HostApi {
     const account = modelKeyAccount(serviceId);
     if (key.trim() === "") this.opts.secrets.delete(account);
     else this.opts.secrets.set(account, key.trim());
+  }
+
+  qqBot(action?: QQBotAction): QQBotState {
+    return this.qq.control(action);
   }
 
   setupState(): SetupState {

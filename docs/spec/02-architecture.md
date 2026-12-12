@@ -2,14 +2,14 @@
 
 Applied ADRs: [0003](../adr/0003-herder-on-pi-agent-core.md), [0004](../adr/0004-electron-app-with-headless-core.md),
 [0005](../adr/0005-channel-abstraction-feishu-first.md), [0010](../adr/0010-typescript-pnpm-monorepo.md),
-[0015](../adr/0015-acp-is-the-only-runtime-protocol.md), [0016](../adr/0016-one-rule-source-exported-to-agents.md).
+[0015](../adr/0015-acp-is-the-only-runtime-protocol.md), [0016](../adr/0016-one-rule-source-exported-to-agents.md), [0118](../adr/0118-desktop-owner-channel.md), [0119](../adr/0119-qqbot-owner-chat.md).
 
 ## 1. Layers
 
 ```mermaid
 flowchart TB
   subgraph Top["Channels (top)"]
-    FS["Feishu"]
+    FS["Desktop, Feishu, QQ private chat"]
     MORE["Slack, Telegram, ... (later)"]
   end
   subgraph Core["AgentHerd core (one process)"]
@@ -80,6 +80,7 @@ packages/
   rules/                Rule model, matcher, guard list, command normalization
   exporter-claude-code/ exporter-codex/ exporter-gemini/ exporter-opencode/
   channel-feishu/       Feishu channel: one-scan setup, long connection, cards
+  channel-qqbot/        QQ private chat, owner verification, text replies and choices
   channel-fake/         In-memory channel for tests; plays the owner
   mock-agent/           Scripted fake ACP agent for development and E2E tests
   host/                 Composes core, Herder, channel and keychain; serves the local API
@@ -111,6 +112,7 @@ Rules:
   the owner ticks models instead of typing ids), `foundServices`, `findServices`, `addFoundService`, `hideFoundService`, `showFoundServices`
   (model services other apps on this computer hold, read only and added with their key when the
   owner taps 添加; ADR 0107), `setupFeishu`, `cancelSetup`, `setupState`,
+  `qqBot` (state, scan, reuse DSH, cancel, pause, resume or unlink, with `qqbot` state events),
   `updateSettings`, `transcript` (a task's conversation), `herderActivity` (what the Herder did,
   see 08 §6), `herderContext`, `herderMessages`, `herderContextFold` (what its next request carries,
   its folds as a tree, its requests and token use, read from herd.db alone; ADR 0093, ADR 0096), `pluginCatalog`, `plugins`, `previewPlugin`, `installPlugin`, `setPlugin`, `removePlugin` (plugins, ADR 0094), `mailbox`, `mailboxAdd`, `mailboxSet`, `mailboxRemove`, `mailboxRun`, `mailboxTry` (the 信箱 page, ADR 0099), `docs`, `doc`, `checkDoc`, `createDoc`, `createDocFolder`, `renameDoc`, `moveDoc`, `saveDoc, removeDoc`, `pinDoc` (the 文档 page: articles in `~/.agentherd/docs`, ADR 0108), `pet`, `petSay`, `petPress` (the desktop pet, ADR 0070: what it shows, and the
@@ -133,8 +135,8 @@ All state is under `~/.agentherd/` (overridable by `AGENTHERD_HOME`):
 | `logs/` | Rotated logs. Secrets redacted. |
 | `backups/` | Copies of agent config files before each export |
 
-Secrets (Feishu App Secret, model API keys) are stored in `<home>/secrets.json` (mode 600, in
-the mode 700 home), keyed `feishu:<appId>`, `model:<serviceId>` and, for a service signed in with
+Secrets (Feishu and scanned QQ bot credentials, model API keys) are stored in `<home>/secrets.json` (mode 600, in
+the mode 700 home), keyed `feishu:<appId>`, `qqbot:<appId>`, `model:<serviceId>` and, for a service signed in with
 a plan (ADR 0068), `model-login:<serviceId>` (the vendor's refresh and access tokens; agents only
 get a short token per request). Not the macOS keychain: the
 owner did not want them there, and its per-program access prompts appeared every time a different

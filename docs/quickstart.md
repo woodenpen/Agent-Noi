@@ -58,9 +58,19 @@ Check that both deliverables cover the two supplied changes. Find the task ID wi
 
 ### Continue from your phone (optional)
 
-Under **设置 → 飞书 · 可选** (Settings → Feishu), choose **扫码绑定** and scan with Feishu or Lark. New messages, task results and actionable cards then reach the phone. Deliveries made before pairing or while disconnected remain available on the desktop. **解除绑定** unlinks the bot and keeps local work and memory. WeCom and DingTalk writes that require confirmation through a paired channel retain that requirement.
+#### QQ private chat
 
-The supervisor, workers and memory store live on the machine running Agent-Noi. Closing the Windows window to the tray or closing the macOS main window can leave the host running. A sleeping or powered-off machine, or a stopped host process, cannot process new messages. For all-day access, run the host on an always-on machine with access to the model and working directories, and pair Feishu there.
+1. Open **设置 → QQ 机器人 · 可选**. For a separate bot, click **扫码绑定** and scan with mobile QQ. To use an existing DeepSeek Harness (DSH) Desktop bot, first pause its QQ plugin or quit DSH. Click **复用 DSH → 已暂停，开始配对**. Agent-Noi reads the local DSH credentials on demand. Use separate bots to keep both assistants online at once.
+2. Within five minutes, **privately message the bot** the complete code shown on the desktop, including `NOI` and the space. Only that QQ account can use the assistant. The bot accepts text in private chats and ignores groups, images and voice messages.
+3. Send `/team list` for team tasks or `status` for the worker board. Choose a supervisor model to chat in natural language. For a question or approval, reply with `选`, the code on the latest card and the option number, separated by spaces.
+
+While connected, QQ receives new replies, reports and ordinary decisions. Proactive messages are subject to QQ quotas. The desktop keeps the results. To switch back to DSH, click **暂停接收** before enabling the DSH plugin. The pause survives a restart. **解除绑定** removes Agent-Noi's pairing. DSH manages its own credentials.
+
+#### Feishu or Lark
+
+Under **设置 → 飞书 · 可选**, choose **扫码绑定** and scan with Feishu or Lark. New messages, task results and actionable cards then reach the phone. WeCom and DingTalk writes that require confirmation in Feishu still use that channel.
+
+The supervisor, workers and memory store live on the machine running Agent-Noi. Closing the Windows window to the tray or closing the macOS main window can leave the host running. A sleeping or powered-off machine, or a stopped host process, cannot process new messages. For all-day access, run the host on an always-on machine with access to the model and working directories, and pair the bot there.
 
 ### Ask a worker to deliver a file
 

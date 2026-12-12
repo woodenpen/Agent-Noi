@@ -122,3 +122,4 @@ Format and rules: [ADR 0001](0001-record-architecture-decisions.md).
 | [0116](0116-team-revisions-and-goal-follow-ups.md) | Follow selected sources for an unfinished goal, show grounded owner questions, route workers per step and revise only affected branches | Accepted in Agent-Noi |
 | [0117](0117-owner-recaps-of-team-deliveries.md) | Prepare a personal recap from verified excerpts of the saved terminal outputs | Accepted in Agent-Noi |
 | [0118](0118-desktop-owner-channel.md) | Run the owner conversation locally and attach an optional Feishu transport to the running supervisor | Accepted in Agent-Noi |
+| [0119](0119-qqbot-owner-chat.md) | Pair QQ private chat with the desktop owner using a scan or an existing DSH bot | Accepted in Agent-Noi |

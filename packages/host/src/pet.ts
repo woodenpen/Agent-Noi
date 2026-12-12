@@ -15,6 +15,7 @@ import type {
 } from "@agentherd/protocol";
 import { HERD_UI_TARGET, hasHerdUi, herdUiChoices } from "@agentherd/protocol/herd-ui";
 import type { PetCard, PetCardView, PetLine, PetPending } from "./api.ts";
+import type { QQLink } from "./qqbot.ts";
 
 /** Longest text the pet keeps for one line or one card body. */
 export const PET_TEXT_MAX = 600;
@@ -420,11 +421,15 @@ export class PetFeed {
     }
     const deliver = () =>
       sink({ kind: "message", text: t, from: ownerId, ...(images.length === 0 ? {} : { images }) });
+    await this.recordCommand(t, deliver);
+  }
+
+  /** Keep receipts for commands that bypass the model's turn history. */
+  async recordCommand(t: string, deliver: () => ReturnType<InboundSink>): Promise<void> {
     if (this.opts.keep === undefined || parseCommand(t).kind === "text") {
       await deliver();
       return;
     }
-    // Commands bypass model-turn history. Their receipts still belong in the owner's conversation.
     this.opts.keep(`command-input:${randomUUID()}`, { kind: "text", text: t });
     this.changed();
     const scope = { active: true };
@@ -591,7 +596,10 @@ export const DESKTOP_BINDING: ChannelBinding = {
   data: {},
 };
 
-type OwnerSink = (input: Parameters<InboundSink>[0], source?: "local") => ReturnType<InboundSink>;
+type OwnerSink = (
+  input: Parameters<InboundSink>[0],
+  source?: "local" | "companion",
+) => ReturnType<InboundSink>;
 
 /** One local owner inbox for the lifetime of the herd. Pairing only changes the remote transport. */
 export class DesktopChannel implements Channel {
@@ -613,9 +621,16 @@ export class DesktopChannel implements Channel {
   private readonly changed: () => void;
 
   private readonly restore: (() => Promise<unknown>) | undefined;
+  private readonly companion: QQLink | undefined;
 
-  constructor(feed: PetFeed, changed: () => void, restore?: () => Promise<unknown>) {
+  constructor(
+    feed: PetFeed,
+    changed: () => void,
+    restore?: () => Promise<unknown>,
+    companion?: QQLink,
+  ) {
     this.restore = restore;
+    this.companion = companion;
     this.feed = feed;
     this.changed = changed;
   }
@@ -632,6 +647,10 @@ export class DesktopChannel implements Channel {
     this.ownerId = binding.ownerId;
     this.sink = sink;
     this.feed.attach(binding, (event) => sink(event, "local"));
+    this.companion?.start((event) => {
+      const deliver = () => sink({ ...event, from: binding.ownerId }, "companion");
+      return event.kind === "message" ? this.feed.recordCommand(event.text, deliver) : deliver();
+    });
     // Give a saved transport a chance to receive startup notifications. A slow handshake
     // continues in the background while local recovery, watches and timers start.
     if (this.restore) {
@@ -690,6 +709,7 @@ export class DesktopChannel implements Channel {
 
   async stop(): Promise<void> {
     this.sink = undefined;
+    this.companion?.stop();
     if (this.remote !== undefined) await this.feed.flush(this.remote);
     this.feed.detach();
     await this.connect();
@@ -708,6 +728,7 @@ export class DesktopChannel implements Channel {
 
   async send(view: View, delivery?: "paired-owner"): Promise<MessageRef> {
     const channel = this.remote;
+    const companion = this.companion?.session;
     if (delivery === "paired-owner" && channel === undefined)
       throw new Error("This action needs confirmation in a paired chat");
     let ref: MessageRef = { channelId: this.id, id: randomUUID() };
@@ -723,11 +744,14 @@ export class DesktopChannel implements Channel {
       }
     }
     this.feed.sent(ref, view);
+    if (companion && companion === this.companion?.session && delivery !== "paired-owner")
+      this.companion.deliver(ref, view);
     return ref;
   }
 
   async update(ref: MessageRef, view: View): Promise<void> {
     this.feed.updated(ref, view);
+    this.companion?.deliver(ref, view, true);
     const channel = this.remote;
     if (channel !== undefined && ref.channelId === channel.id) {
       const echo = this.feed.echoOf(ref);

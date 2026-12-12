@@ -1,4 +1,4 @@
-// 设置: the Feishu channel, how approvals work, font size, the desktop pet, keep awake, the first run, and where
+// 设置: optional chats, how approvals work, font size, the desktop pet, keep awake, the first run, and where
 // AgentHerd keeps its files. How the Herder talks is on the 主管 page; the owner's apps and
 // platforms are on the 应用连接 page.
 
@@ -33,6 +33,7 @@ import { type ShortcutState, shortcutLabel, shortcutOf } from "../../../shared/p
 import { THEMES, type Theme } from "../../../shared/theme";
 import { FeishuSection } from "../components/FeishuSection";
 import { FigurePicker } from "../components/FigurePicker";
+import { QQBotSection } from "../components/QQBotSection";
 import {
   Button,
   Group,
@@ -51,7 +52,7 @@ const MODES: { mode: Mode; title: string; hint: string; icon: typeof Eye }[] = [
   {
     mode: "observe",
     title: "只观察",
-    hint: "什么都不自动放行，每个请求都发到飞书等你批准",
+    hint: "每个请求都等你确认后再执行",
     icon: Eye,
   },
   {
@@ -79,6 +80,7 @@ export function SettingsPage() {
 
   return (
     <div className="flex flex-col gap-7">
+      <QQBotSection />
       <FeishuSection />
 
       <Section title="审批方式">
@@ -147,7 +149,7 @@ export function SettingsPage() {
               </IconTile>
             }
             title="显示桌宠"
-            description="浮在桌面上，飞书收到的消息她也会说；点她就能跟主管说话、直接批准"
+            description="点桌宠就能和主管对话、查看任务并处理审批请求"
             trailing={
               <Switch
                 label="显示桌宠"

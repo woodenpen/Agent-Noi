@@ -210,7 +210,7 @@ export function RolePicker() {
           </IconTile>
         }
         title="主管用的模型"
-        description="在飞书里跟你说话、开任务；用快一点、便宜一点的就够"
+        description="与你对话并分派任务，可以选择响应快、成本低的模型"
       />
       {count === 0 && (
         <div className="bg-warning-soft/40 px-4 py-2.5 text-sm text-warning-text">

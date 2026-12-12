@@ -1,0 +1,18 @@
+{
+  "name": "@agentherd/channel-qqbot",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run --root ../.. packages/channel-qqbot"
+  },
+  "dependencies": {
+    "@agentherd/protocol": "workspace:*",
+    "@tencent-connect/qqbot-connector": "1.2.0",
+    "@tencent-connect/qqbot-nodejs": "1.1.0"
+  }
+}
